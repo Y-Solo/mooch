@@ -371,7 +371,7 @@ $(printf '%s\n' "$files" | sed 's/^/  /')"
 
     local n=0 got=0
     while [ "$n" -lt "$i" ]; do
-        [ -s "$tmp/part.$n" ] || { rm -rf "$tmp"; die "part $n of $i did not arrive (network?)"; }
+        [ -s "$tmp/part.$n" ] || { rm -rf "$tmp"; die "part $n of $i did not arrive (network?). Too many connections can be refused by the CDN: retry with --parts 4"; }
         got=$(( got + $(stat -c %s "$tmp/part.$n") ))
         n=$(( n + 1 ))
     done
