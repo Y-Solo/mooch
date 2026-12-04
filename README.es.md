@@ -1,0 +1,229 @@
+> 🌐 [English](README.md) · [Français](README.fr.md) · **Español** · [Deutsch](README.de.md) · [Português (BR)](README.pt-BR.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md)
+
+# MOOCH
+
+> Tu PC gaming, haciendo discretamente de servidor de IA local.
+
+---
+
+## Por qué existe esto
+
+Un PC gaming es un pequeño milagro de la ingeniería. También pasa la mayor parte de su vida al 3 %
+de carga, esperando a que por fin tengas tiempo libre.
+
+Mientras tanto, te venden un «PC de IA» — una segunda máquina cara que hace *solo* inferencia — o
+una suscripción mensual que te alquila una porción del centro de datos de otro y cuenta
+discretamente cada token que escribes. Las dos cuestan dinero. La segunda además cuesta
+electricidad dos veces: una para tener tu torre de juego encendida sin hacer nada, y otra para
+tener la máquina que compraste porque la primera no servía para nada.
+
+Eso era al revés.
+
+Ya tienes la parte cara. Una GPU moderna es exactamente el hardware que quiere un modelo de
+lenguaje pequeño. Así que, en lugar de comprar otra caja, **deja que la que ya tienes trabaje
+mientras tú no la usas**:
+
+- ¿Nadie en el teclado? Sirve una IA local por tu red.
+- ¿Te sientas a jugar? Se aparta al instante — la GPU es tuya, sin discutir.
+- ¿Nadie la necesita un rato? Se vuelve a dormir, y tu contador eléctrico deja de notar que existe.
+
+Es la misma idea que alquilar una habitación libre mientras trabajas, salvo que el inquilino es un
+modelo de lenguaje, nunca deja migas en la encimera y te paga en suscripciones ahorradas.
+
+## Qué hace
+
+- Ejecuta un LLM local en tu propio hardware (vía [Strata](https://github.com/Niko1221/Strata)),
+  accesible para cualquier cliente compatible con OpenAI en tu red local.
+- Despierta el PC a demanda con un paquete Wake-on-LAN — el resto del tiempo permanece **apagado**.
+- **Se aparta en el instante en que un humano inicia sesión.** Jugar y servir una IA no comparten
+  una GPU con elegancia; esta sabe cuál es su sitio.
+- **Se apaga solo cuando está inactivo.** Ningún demonio calentando tu despacho a las 2 de la
+  mañana.
+- **Nada sale de tu casa.** Sin nube, sin cuenta, sin clave de API, nadie contando tus tokens.
+- Instalar requiere `root` una vez. Usarlo — elegir modelos, ver el estado, desinstalar — no
+  requiere `root` en absoluto.
+
+## Un día en la vida
+
+```
+08:12  Enciendes el PC y entras para leer las noticias.  -> la IA sigue apagada, la GPU es tuya
+09:00  Te vas a trabajar.                                -> el PC se apaga solo
+14:30  Tu otra máquina necesita una respuesta.           -> envía un paquete mágico; el PC se
+                                                            despierta, carga el modelo, responde
+                                                            y vuelve a dormirse
+21:04  Vuelves a casa y entras para jugar.               -> la IA se aparta a mitad de frase
+21:05  Tu juego ocupa toda la GPU.                       -> como debe ser
+23:40  Apagas por hoy.                                   -> todo está ya dormido
+```
+
+## El panorama general: recortar el consumo base
+
+El número interesante en una casa no es el pico de consumo. Es la *base* — los vatios que pagas
+cada hora de cada día, haya alguien en casa o no.
+
+Las casas modernas se llenan discretamente de máquinas siempre encendidas: un NAS, un servidor
+homelab, un servidor de domótica. Cada vez más, eso es un pequeño Proxmox que ya dejas encendido —
+y muchos funcionan con un **Intel N100 o similar**, en reposo alrededor de diez vatios. Una luz de
+noche con opiniones.
+
+Pon un agente en esa caja y se vuelve discretamente útil: un solo comando levanta un **Hermes
+Agent** en LXC (helper mantenido por la comunidad, abajo), y ya tienes un asistente siempre
+presente, por el precio de una bombilla.
+
+Esa caja diminuta no puede ejecutar un modelo serio, y no debería intentarlo. Aquí es donde MOOCH
+hace su parte: el pequeño agente siempre encendido **despierta el PC gaming solo cuando hace falta
+un modelo de verdad**, obtiene su respuesta y la máquina grande vuelve a dormirse de inmediato.
+
+Dos máquinas, cada una haciendo lo que se le da bien:
+
+- la pequeña nunca duerme y apenas consume;
+- la grande solo se despierta para trabajar.
+
+El resultado es una casa cuyo suelo de consumo sigue donde tú lo pusiste — y una GPU de 400 vatios
+que funciona cuando se lo gana, no porque dejarla encendida fuera lo más fácil.
+
+```bash
+# En tu host Proxmox — un comando, helper mantenido por la comunidad:
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
+```
+
+Luego apunta el modelo local de ese agente a MOOCH (consulta la guía *Local Models* de Hermes
+Agent).
+
+- Documentación de Hermes Agent: <https://hermes-agent.nousresearch.com/docs>
+- Script de Proxmox: <https://community-scripts.org/scripts/hermesagent>
+
+## Y la parte que nadie debería saltarse: la privacidad
+
+Un modelo local no va solo de vatios.
+
+Un agente como Hermes guarda tus archivos, tu memoria, tu calendario, tus accesos, tu casa. Sabe
+muchísimo sobre ti, y se le confía muchísimo acceso. Enviar cada uno de esos pensamientos a un
+centro de datos propiedad de una de las mayores empresas del mundo es, digamos, un *intercambio*
+curioso.
+
+Ejecutar el modelo en casa mantiene el pensamiento en casa. La memoria del agente se queda en tu
+disco, las preguntas nunca salen de tu red local y no hay ningún contador girando de fondo. Tu PC
+gaming quizá trabaje en la sombra — pero trabaja *para ti*.
+
+## Inicio rápido
+
+Necesitas una máquina Linux con un podman reciente y una GPU compatible (ver *Requisitos*). En una
+máquina recién instalada:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
+```
+
+O, si prefieres leer antes de ejecutar (mejor hazlo):
+
+```bash
+git clone https://github.com/Y-Solo/mooch
+cd mooch
+less install.sh
+sudo ./install.sh
+```
+
+El instalador explica cada paso sobre la marcha, comprueba tu hardware y — al final — imprime un
+pequeño **prompt que puedes pegar en el Hermes Agent que autoalojas en tu mini-PC siempre
+encendido**, para que aprenda por su cuenta a hablar con esta máquina. Sin archivos de
+configuración que escribir a mano.
+
+Luego elige un modelo. Cualquiera. Sin root, sin editar nada, sin listas de opciones «aprobadas»:
+
+```bash
+mooch pull inkling-2-mini/SQ-10
+```
+
+Ese es todo el ritual.
+
+## Cómo funciona (versión corta)
+
+```
+   tu mini-PC (Hermes Agent)  ──paquete mágico──▶  el PC gaming se despierta
+                              ──HTTP────────────▶  una IA local responde
+                              ──silencio────────▶  …y vuelve a dormirse
+```
+
+Dos contenedores pequeños se ejecutan bajo una cuenta dedicada sin privilegios. La IA vive en una
+caja sin acceso a tu carpeta personal ni a tu sistema; un pequeño controlador vigila tu inicio de
+sesión y apaga la IA en el momento en que lo haces. El corte usa un simple archivo, no un socket —
+la superficie más pequeña posible.
+
+Si quieres los detalles, están todos en este repositorio: la arquitectura, el contrato de la API,
+el modelo de seguridad y el razonamiento detrás de cada decisión.
+
+## Elegir modelos
+
+Deliberadamente **no hay catálogo que mantener ni modelo incluido**. Coge lo que tu hardware y tu
+curiosidad puedan soportar:
+
+```bash
+mooch pull qwen/IQ3_XXS          # descargar y cambiar
+mooch pull inkling-2-mini/SQ-15
+mooch current                    # qué está cargado
+mooch ls                         # qué has descargado
+```
+
+Los modelos se descargan en el primer arranque. El cambio surte efecto sin reiniciar y sin root.
+
+## Ajustes (sin root, sin reinicio)
+
+Dos mandos importan a diario, y ambos viven en un simple archivo que puedes modificar sin `sudo` —
+el cambio se aplica en unos segundos:
+
+```bash
+mooch config                 # mostrar los ajustes actuales
+mooch set idle 300           # apagar tras 5 minutos inactivo (por defecto: 60)
+mooch set idle 0             # no apagar nunca automáticamente
+mooch set clients 192.168.1.20,127.0.0.1
+```
+
+El instalador pregunta este tiempo durante la instalación; cámbialo después cuando quieras con
+`mooch set idle <segundos>`.
+
+## Requisitos
+
+- Linux con **podman ≥ 4.4** (rootless) — el instalador te dice, con palabras claras, qué falta y
+  exactamente cómo arreglarlo.
+- Una GPU que el modelo local pueda usar (el instalador elige la variante de motor adecuada por ti).
+
+> **Aviso honesto.** Esto se ha construido y probado en **Fedora Atomic «Bluefin»** — un sistema
+> inmutable basado en bootc, con GNOME. Está *diseñado* para funcionar en otras distribuciones
+> (rolling, LTS, inmutables) porque mantiene todo en contenedores y fuera de `/usr`, pero eso no
+> está probado. Si lo pruebas en otro sitio, una nota sobre cómo fue sería realmente útil.
+
+## Desinstalar
+
+Nada aquí está diseñado para atraparte:
+
+```bash
+sudo ./uninstall.sh         # o, una vez instalado:  mooch uninstall
+```
+
+Se elimina todo lo que creó el instalador — la cuenta, las imágenes, los modelos, el directorio
+compartido y la única regla de sistema. `KEEP_DATA=1 sudo ./uninstall.sh` conserva tu modelo
+descargado si piensas volver.
+
+## La seguridad en una frase
+
+Solo tu red local puede alcanzarlo, y solo desde las direcciones que autorices. La IA se ejecuta
+aislada: sin bus del sistema, sin carpeta personal, sistema de archivos de solo lectura. Una regla
+de polkit y un helper son todos los privilegios implicados. Los detalles — y cómo verificar una
+firma de release — están en [SECURITY.md](SECURITY.md).
+
+## Contribuir
+
+Ideas, informes de errores y notas tipo «funciona en mi distro» son bienvenidos — abre un issue y
+saluda. Si estás aquí porque tú también sentiste un poco de culpa viendo una buena GPU parada, estás
+entre amigos.
+
+## Licencia
+
+MIT — ver [LICENSE](LICENSE). Cógelo, ejecútalo, cámbialo, distribúyelo. Solo no nos culpes si tu
+factura de la luz desarrolla una personalidad.
+
+---
+
+*Traducción al español de [README.md](README.md). El resto de la documentación (`SECURITY.md`,
+`docs/`) está en inglés.*

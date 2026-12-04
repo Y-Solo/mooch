@@ -1,4 +1,4 @@
-> 🌐 **English** · [Français](README.fr.md)
+> 🌐 **English** · [Français](README.fr.md) · [Español](README.es.md) · [Deutsch](README.de.md) · [Português (BR)](README.pt-BR.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md)
 
 # MOOCH
 
