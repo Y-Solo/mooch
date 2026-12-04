@@ -20,12 +20,16 @@ AddDevice=nvidia.com/gpu=all
 # Only this address can reach it — never the LAN.
 PublishPort=127.0.0.1:8080:8080
 
-# Model volume (writable) + shared control dir (read-only: /ctrl/stop, models.conf).
-Volume=/home/llm/strata-data:/data
+# Model store (writable) + shared control dir (read-only: /ctrl/stop, models.conf).
+# The store lives inside the shared dir (/var/lib/mooch/data) so that it can be
+# listed and deleted by the "mooch" group with no root.
+Volume=/var/lib/mooch/data:/data
 Volume=/var/lib/mooch:/ctrl:ro
 
 # shm + memlock (required by Strata)
-PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1
+# --umask=0002 keeps everything the engine writes group-writable, so the store
+# stays manageable without root.
+PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1 --umask=0002
 
 # --- Hardening ---
 # SELinux separation is off for the two MOOCH containers because /var/lib/mooch

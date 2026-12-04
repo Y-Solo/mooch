@@ -4,8 +4,8 @@
 # Removes the "llm" account, its containers, images and data, and any polkit
 # rule the installer added. Keeps this source checkout.
 #
-#   KEEP_DATA=1 sudo ./uninstall.sh   -> back the model up first (~11 GB) to
-#                                        /home/<caller>/llm-strata-data.bak
+#   KEEP_DATA=1 sudo ./uninstall.sh   -> back the model store up first (~11 GB) to
+#                                        /home/<caller>/mooch-models.bak
 # =============================================================================
 set -uo pipefail
 
@@ -33,11 +33,11 @@ if [ -n "$uid" ]; then
     systemctl --user -M "${LLM_USER}@.host" stop llm-controller.service llm.service 2>/dev/null || true
 fi
 
-if [ "$KEEP_DATA" = 1 ] && [ -d "$LLM_HOME/strata-data" ] && [ "$CALLER" != root ]; then
-    echo "[uninstall] 2/4 backing the model up -> /home/$CALLER/llm-strata-data.bak"
-    rm -rf "/home/$CALLER/llm-strata-data.bak"
-    mv "$LLM_HOME/strata-data" "/home/$CALLER/llm-strata-data.bak"
-    chown -R "$CALLER":"$CALLER" "/home/$CALLER/llm-strata-data.bak" 2>/dev/null || true
+if [ "$KEEP_DATA" = 1 ] && [ -d "$SHARED_DIR/data" ] && [ "$CALLER" != root ]; then
+    echo "[uninstall] 2/4 backing the model store up -> /home/$CALLER/mooch-models.bak"
+    rm -rf "/home/$CALLER/mooch-models.bak"
+    mv "$SHARED_DIR/data" "/home/$CALLER/mooch-models.bak"
+    chown -R "$CALLER":"$CALLER" "/home/$CALLER/mooch-models.bak" 2>/dev/null || true
 else
     echo "[uninstall] 2/4 not backing the model up (KEEP_DATA=$KEEP_DATA)"
 fi

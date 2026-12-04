@@ -6,9 +6,12 @@ CTRL_DIR="${MOOCH_CTRL:-/var/lib/mooch}"
 CONF="$CTRL_DIR/models.conf"
 KNOWN="$CTRL_DIR/known.list"
 SETTINGS="$CTRL_DIR/settings.conf"
+STORE="$CTRL_DIR/data"
 PORT="${MOOCH_PORT:-8081}"
 HOST="${MOOCH_HOST:-127.0.0.1}"
 umask 002
+# Stable, machine-readable output (sizes as "9.0M", not "9,0M").
+export LC_ALL=C
 
 die() { echo "mooch: $*" >&2; exit 1; }
 
@@ -19,7 +22,8 @@ MOOCH - a local AI that borrows your gaming PC while you are not using it.
 Usage:
   mooch pull <family>/<model>   download and switch model (e.g. qwen/IQ3_XXS)
   mooch current                 show the active model
-  mooch ls                      list the models you have asked for
+  mooch ls                      what the engine has stored on disk (with sizes)
+  mooch rm <name>               delete a stored model (no root, asks first)
   mooch status                  controller health + models (JSON)
   mooch config                  show the runtime settings (idle timeout, clients)
   mooch set idle <seconds>      power off after N seconds idle (0 = never)
@@ -82,6 +86,37 @@ add_known() {
     grep -qxF "$1" "$KNOWN" || echo "$1" >> "$KNOWN"
 }
 
+# --- the model store, managed without root -----------------------------------
+store_root() {  # the engine nests its own root ("Strata-data"); fall back to the store
+    if [ -d "$STORE/Strata-data" ]; then printf '%s\n' "$STORE/Strata-data"
+    else printf '%s\n' "$STORE"; fi
+}
+
+cmd_rm() {  # $1 = entry name from "mooch ls"
+    local name="${1:-}" root e
+    [ -n "$name" ] || die "usage: mooch rm <name>   (see: mooch ls)"
+    case "$name" in *[!A-Za-z0-9._+-]*) die "name may only contain A-Za-z0-9._+-" ;; esac
+    [ -d "$STORE" ] || die "$STORE not found (is MOOCH installed?)"
+    root="$(store_root)"
+    local -a hits=()
+    for e in "$root"/*/"$name" "$root"/"$name"; do
+        [ -e "$e" ] && hits+=("$e")
+    done
+    [ "${#hits[@]}" -gt 0 ] || die "nothing in the store matches '$name' (see: mooch ls)"
+    echo "About to delete:"
+    printf '  %s\n' "${hits[@]}"
+    printf 'Frees %s. Confirm? [y/N] ' "$(du -sch "${hits[@]}" 2>/dev/null | tail -1 | cut -f1)"
+    local a; read -r a || a=""
+    case "$a" in
+        y|Y|yes|YES) ;;
+        *) echo "cancelled."; return 0 ;;
+    esac
+    for e in "${hits[@]}"; do
+        rm -rf "$e" && echo "removed ${e#"$root"/}"
+    done
+    echo "The engine re-downloads a model if you ask for it again."
+}
+
 set_setting() {  # $1=KEY $2=VALUE  (rewrites the key in the shared settings.conf)
     local key="$1" val="$2" tmp
     tmp="$(mktemp)"
@@ -112,9 +147,22 @@ case "${1:-help}" in
     current) printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)" ;;
     ls)
         printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)"
-        echo "requested:"
-        if [ -s "$KNOWN" ]; then sed 's/^/  - /' "$KNOWN"; else echo "  (none)"; fi
+        if [ ! -d "$STORE" ]; then
+            echo "store : $STORE not found (is MOOCH installed?)"
+        else
+            root="$(store_root)"
+            echo "on disk — $(du -sh "$root" 2>/dev/null | cut -f1) in $root:"
+            found=0
+            for e in "$root"/* "$root"/*/*; do
+                [ -e "$e" ] || continue
+                found=1
+                printf '  %-8s %s\n' "$(du -sh "$e" 2>/dev/null | cut -f1)" "${e#"$root"/}"
+            done
+            [ "$found" = 1 ] || echo "  (nothing yet — the engine downloads on first start)"
+        fi
+        echo "(what the remote agent may ask for: mooch status)"
         ;;
+    rm)  shift; cmd_rm "${1:-}" ;;
     status)
         printf 'controller: '
         if curl -fsS -m3 "http://$HOST:$PORT/health" >/dev/null 2>&1; then echo "up"; else echo "DOWN"; fi

@@ -56,7 +56,10 @@ for f in models.conf settings.conf known.list; do
     [ -e "$SHARED/$f" ] && ok "$SHARED/$f" || inf "$SHARED/$f absent"
 done
 [ -f "$WOL_LINK" ] && ok "$WOL_LINK (Wake-on-LAN)" || inf "$WOL_LINK absent (WoL will not survive a reboot)"
-inf "model data: $(du -sh "$LLM_HOME/strata-data" 2>/dev/null | cut -f1)"
+inf "model data: $(du -sh "$SHARED/data" 2>/dev/null | cut -f1) in $SHARED/data"
+if [ -d "$SHARED/data" ]; then
+    inf "store entries: $(ls -1 "$SHARED"/data/*/ 2>/dev/null | head -8 | tr '\n' ' ')"
+fi
 
 sec "3. Podman images"
 as_llm podman images --format '  {{.Repository}}:{{.Tag}}  ({{.Size}})' 2>/dev/null | grep -Ei 'llm|strata' || ko "no images"

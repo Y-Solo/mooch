@@ -20,10 +20,13 @@ LLM_USER=llm
 LLM_HOME="/home/$LLM_USER"
 UNIT_DIR="$LLM_HOME/.config/containers/systemd"
 CFG_DIR="$LLM_HOME/.config/mooch"
-DATA_DIR="$LLM_HOME/strata-data"
 # Shared control dir (group-writable) so the human user manages models with NO root.
 LLM_GROUP="mooch"
 SHARED_DIR="/var/lib/mooch"
+# The engine's data store lives INSIDE the shared dir: one place for MOOCH data,
+# and the "mooch" group can list and delete models without root.
+DATA_DIR="$SHARED_DIR/data"
+LEGACY_DATA_DIR="$LLM_HOME/strata-data"
 CALLER="${SUDO_USER:-}"
 POLKIT_RULE_NAME="50-mooch.rules"
 POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
@@ -299,7 +302,7 @@ ensure_account() {
 
 deploy_files() {
     log "Deploying configuration and Quadlets"
-    run install -d -o "$LLM_USER" -g "$LLM_USER" "$UNIT_DIR" "$CFG_DIR" "$DATA_DIR"
+    run install -d -o "$LLM_USER" -g "$LLM_USER" "$UNIT_DIR" "$CFG_DIR"
     run install -m 0600 -o "$LLM_USER" -g "$LLM_USER" "$SELF/config/mooch.env" "$CFG_DIR/mooch.env"
     run install -m 0644 -o "$LLM_USER" -g "$LLM_USER" "$SELF"/quadlet/*.container "$UNIT_DIR"/
     # The build context must be readable by the 'llm' account (the human home may
@@ -457,6 +460,22 @@ ensure_share() {
     if [ -n "$IDLE_TIMEOUT_ARG" ] && [ "$DRY_RUN" = 0 ]; then
         apply_setting IDLE_TIMEOUT "$IDLE_TIMEOUT_ARG"
         ok "idle timeout set to ${IDLE_TIMEOUT_ARG}s"
+    fi
+    # Model store. It lives inside the shared dir (mounted at /data in the
+    # container) so the "mooch" group can list and delete models with no root.
+    run install -d -m 2770 -o "$LLM_USER" -g "$LLM_GROUP" "$DATA_DIR"
+    if [ "$DRY_RUN" = 0 ] && [ -d "$LEGACY_DATA_DIR" ] && [ -z "$(ls -A "$DATA_DIR" 2>/dev/null)" ]; then
+        printf '    moving the model store into %s (one time)\n' "$DATA_DIR"
+        rmdir "$DATA_DIR" 2>/dev/null || true
+        mv "$LEGACY_DATA_DIR" "$DATA_DIR"
+    fi
+    # Keep it group-manageable — including anything the engine wrote before the
+    # container's umask was set. Idempotent.
+    if [ "$DRY_RUN" = 0 ] && [ -d "$DATA_DIR" ]; then
+        chgrp -R "$LLM_GROUP" "$DATA_DIR" 2>/dev/null || true
+        chmod -R g+rwX "$DATA_DIR" 2>/dev/null || true
+        chmod g+s "$DATA_DIR" 2>/dev/null || true
+        ok "model store -> $DATA_DIR ($(du -sh "$DATA_DIR" 2>/dev/null | cut -f1))"
     fi
     # Drop the legacy flag dir from older versions.
     [ -e "$LLM_HOME/.llm-ctrl" ] && run rm -rf "$LLM_HOME/.llm-ctrl" || true
