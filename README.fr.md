@@ -15,13 +15,12 @@
 Un PC gamer est un petit miracle d'ingénierie. Il passe aussi la majeure partie de sa vie à 3 %
 de charge, à attendre que tu aies enfin du temps libre.
 
-Pendant ce temps, on te vend un « PC IA » — une seconde machine coûteuse qui ne fait *que* de
-l'inférence — ou un abonnement mensuel qui te loue une tranche du centre de données de quelqu'un
-d'autre et compte discrètement chaque token que tu tapes. Les deux coûtent de l'argent. Le second
-coûte même l'électricité deux fois : une fois pour faire tourner ta tour de jeu à l'arrêt, et une
-fois pour faire tourner la machine que tu as achetée parce que la première ne faisait rien.
+Pendant ce temps, on te propose deux réponses coûteuses : acheter un « PC IA » — une seconde machine
+qui ne fait *que* de l'inférence — ou louer par abonnement une tranche du centre de données de
+quelqu'un d'autre, facturée au token. Deux factures de plus, pour une capacité dont tu n'as besoin
+que de temps en temps.
 
-Ça, c'était à l'envers.
+C'est l'inverse du bon sens : la machine chère est déjà là, sous ton bureau, éteinte.
 
 Tu possèdes déjà la partie chère. Un GPU moderne est exactement le matériel qu'un petit modèle de
 langue réclame. Alors plutôt que d'acheter une nouvelle boîte, **laisse celle que tu as
@@ -39,13 +38,15 @@ abonnements économisés.
 ## Ce qu'il fait
 
 - Fait tourner un LLM local sur ton propre matériel (via
-  [Strata](https://github.com/Niko1221/Strata)), joignable par n'importe quel client compatible
-  OpenAI sur ton réseau local.
+  [Strata](https://github.com/Niko1221/Strata)), pour que le **Hermes Agent** de ta machine
+  toujours allumée s'en serve comme modèle — et n'importe quel autre client compatible OpenAI sur
+  ton réseau local aussi.
 - Réveille le PC à la demande par un paquet Wake-on-LAN — le reste du temps, il reste **éteint**.
 - **S'efface dès qu'un humain se connecte.** Jouer et servir une IA ne se partagent pas un GPU
   avec élégance ; celui-ci connaît sa place.
-- **S'éteint tout seul quand il ne sert à rien.** Aucun démon qui te chauffe le bureau à 2 h du
-  matin.
+- **S'éteint tout seul quand il ne sert à rien.** S'il a été réveillé pour une requête et que
+  personne ne s'est connecté, il se remet en veille au bout d'un délai — aucun démon qui te chauffe
+  le bureau à 2 h du matin.
 - **Rien ne sort de chez toi.** Pas de cloud, pas de compte, pas de clé API, personne qui compte
   tes tokens.
 - L'installation demande `root` une fois. L'usage — choisir un modèle, voir l'état, désinstaller —
@@ -55,13 +56,11 @@ abonnements économisés.
 
 ```
 08:12  Tu allumes le PC et te connectes pour lire les nouvelles.  -> l'IA reste éteinte, le GPU est à toi
-09:00  Tu pars travailler.                                        -> le PC s'éteint tout seul
-14:30  Ton autre machine a besoin d'une réponse.                  -> elle envoie un paquet magique ; le PC
-                                                                     se réveille, charge le modèle, répond,
-                                                                     puis se rendort
-21:04  Tu rentres et te connectes pour jouer.                     -> l'IA s'efface en pleine phrase
-21:05  Ton jeu occupe tout le GPU.                                -> comme il se doit
-23:40  Tu éteins pour la journée.                                 -> tout dort déjà
+09:00  Tu pars travailler.                                        -> tu l'éteins toi-même : il ne s'éteint
+                                                                     seul que si personne ne s'est connecté
+14:30  Ton mini-PC toujours allumé a besoin d'une réponse.        -> il réveille le PC, qui charge le
+                                                                     modèle, répond, puis se rendort
+21:04  Tu rentres et te connectes pour jouer.                     -> l'IA s'arrête net ; le GPU est à toi
 ```
 
 ## La vue d'ensemble : réduire le talon
@@ -79,8 +78,9 @@ Mets un agent sur cette boîte et elle devient discrètement utile : une command
 pour le prix d'une ampoule.
 
 Cette petite boîte ne peut pas faire tourner un vrai modèle, et elle ne devrait pas essayer. C'est
-là que MOOCH joue son rôle : le petit agent toujours allumé **réveille le PC gamer seulement quand
-un vrai modèle est nécessaire**, obtient sa réponse, et la grosse machine se rendort aussitôt.
+là que MOOCH joue son rôle : l'agent demande son modèle local, n'obtient pas de réponse, et un
+petit morceau de MOOCH sur la machine toujours allumée réveille le PC gamer par un paquet magique.
+La requête passe, la réponse revient, et la grosse machine se rendort aussitôt.
 
 Deux machines, chacune à son métier :
 
@@ -92,9 +92,15 @@ Résultat : une maison dont le plancher de consommation reste où tu l'as fixé 
 facilité.
 
 ```bash
-# Sur ton hôte Proxmox — une commande, helper maintenu par la communauté :
+# Sur ton hôte Proxmox — ce helper communautaire crée un LXC Debian 13 et y
+# installe Hermes Agent :
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
+
+Ce helper est un script **Proxmox VE** : par défaut, il crée un LXC **Debian 13** non privilégié
+(2 vCPU, 4 Go de RAM, 20 Go de disque). Rien à voir avec le fait que MOOCH, lui, n'a été testé que
+sur Bluefin. Il est maintenu par la communauté et la commande ci-dessus suit sa branche `main` :
+consulte sa page source pour la version et les valeurs par défaut que tu obtiendras réellement.
 
 Puis pointe le modèle local de cet agent vers MOOCH (voir le guide *Local Models* de Hermes Agent).
 
@@ -137,11 +143,11 @@ petit **prompt à coller dans le Hermes Agent que tu auto-héberges sur ton mini
 allumé**, pour qu'il apprenne tout seul à parler à cette machine. Aucun fichier de configuration à
 écrire à la main.
 
-Ensuite, choisis un modèle. N'importe lequel. Sans root, sans édition, sans liste de choix
-« approuvés » :
+Ensuite, choisis un modèle, **sur le PC gamer**. N'importe lequel. Sans root, sans édition, sans
+liste de choix « approuvés » :
 
 ```bash
-mooch pull inkling-2-mini/SQ-10
+mooch pull inkling-2-mini/SQ-10        # à exécuter SUR le PC gamer
 ```
 
 Tout le rituel tient là.
@@ -178,8 +184,8 @@ mooch current                    # ce qui est chargé
 mooch ls                         # ce que tu as tiré
 ```
 
-Les modèles se téléchargent au premier démarrage. Le changement prend effet sans redémarrage et
-sans root.
+À lancer sur le PC gamer : c'est lui qui garde les modèles. Ils se téléchargent au premier
+démarrage, et le changement prend effet sans redémarrage et sans root.
 
 ## Réglages (sans root, sans redémarrage)
 
@@ -214,12 +220,12 @@ L'installeur demande ce délai pendant l'installation ; modifie-le ensuite à to
 Rien ici n'est conçu pour te piéger :
 
 ```bash
-sudo ./uninstall.sh         # ou, une fois installé :  mooch uninstall
+mooch uninstall
 ```
 
 Tout ce que l'installeur a créé est retiré — le compte, les images, les modèles, le dossier partagé
-et l'unique règle système. `KEEP_DATA=1 sudo ./uninstall.sh` conserve ton modèle téléchargé si tu
-penses revenir.
+et les deux fichiers système. Si tu penses revenir, l'installeur du dépôt
+(`KEEP_DATA=1 sudo ./uninstall.sh`) sauvegarde d'abord ton modèle téléchargé.
 
 ## La sécurité en une respiration
 
@@ -238,8 +244,3 @@ faire, tu es parmi les tiens.
 
 MIT — voir [LICENSE](LICENSE). Prends, exécute, modifie, distribue. Ne nous reproche juste pas à ta
 facture d'électricité de développer une personnalité.
-
----
-
-*Traduction française de [README.md](README.md). Le reste de la documentation (`SECURITY.md`,
-`docs/`) est en anglais — dis-moi si tu veux une version française.*

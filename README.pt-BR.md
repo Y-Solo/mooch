@@ -51,14 +51,12 @@ linguagem, nunca deixa migalhas no balcão e te paga em assinaturas economizadas
 ## Um dia na vida
 
 ```
-08:12  Voce liga o PC e faz login para ler as noticias.  -> a IA continua desligada, a GPU e sua
-09:00  Voce sai para trabalhar.                          -> o PC se desliga sozinho
-14:30  Sua outra maquina precisa de uma resposta.        -> ela envia um pacote magico; o PC acorda,
-                                                            carrega o modelo, responde e volta a
-                                                            dormir
-21:04  Voce chega em casa e faz login para jogar.        -> a IA sai de cena no meio da frase
-21:05  Seu jogo domina a GPU inteira.                    -> como deve ser
-23:40  Voce desliga por hoje.                            -> tudo ja esta dormindo
+08:12  Voce liga o PC e faz login para ler as noticias.   -> a IA continua desligada, a GPU e sua
+09:00  Voce sai para trabalhar.                           -> voce desliga ele mesmo; ele so se desliga
+                                                             sozinho se ninguem tiver feito login
+14:30  Seu mini-PC sempre ligado precisa de uma resposta. -> ele acorda o PC, que carrega o modelo,
+                                                             responde e volta a dormir
+21:04  Voce chega em casa e faz login para jogar.         -> a IA para na hora; a GPU e sua
 ```
 
 ## O quadro geral: reduzir o consumo de base
@@ -206,11 +204,11 @@ O instalador pergunta esse tempo durante a instalação; mude depois a qualquer 
 Nada aqui foi feito para te prender:
 
 ```bash
-sudo ./uninstall.sh         # ou, depois de instalado:  mooch uninstall
+mooch uninstall
 ```
 
 Tudo o que o instalador criou é removido — a conta, as imagens, os modelos, o diretório
-compartilhado e a única regra de sistema. `KEEP_DATA=1 sudo ./uninstall.sh` mantém o modelo baixado
+compartilhado e os dois arquivos de sistema. `KEEP_DATA=1 sudo ./uninstall.sh` mantém o modelo baixado
 caso você pense em voltar.
 
 ## A segurança em um suspiro
@@ -230,8 +228,3 @@ está entre amigos.
 
 MIT — veja [LICENSE](LICENSE). Pegue, rode, mude, distribua. Só não nos culpe se a sua conta de luz
 desenvolver personalidade.
-
----
-
-*Tradução em português (Brasil) de [README.md](README.md). O restante da documentação
-(`SECURITY.md`, `docs/`) está em inglês.*

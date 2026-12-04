@@ -51,13 +51,11 @@ modelo de lenguaje, nunca deja migas en la encimera y te paga en suscripciones a
 
 ```
 08:12  Enciendes el PC y entras para leer las noticias.  -> la IA sigue apagada, la GPU es tuya
-09:00  Te vas a trabajar.                                -> el PC se apaga solo
-14:30  Tu otra máquina necesita una respuesta.           -> envía un paquete mágico; el PC se
-                                                            despierta, carga el modelo, responde
-                                                            y vuelve a dormirse
-21:04  Vuelves a casa y entras para jugar.               -> la IA se aparta a mitad de frase
-21:05  Tu juego ocupa toda la GPU.                       -> como debe ser
-23:40  Apagas por hoy.                                   -> todo está ya dormido
+09:00  Te vas a trabajar.                                -> lo apagas tú; solo se apaga solo si nadie ha
+                                                            iniciado sesión
+14:30  Tu mini-PC siempre encendido necesita respuesta.  -> despierta el PC, que carga el modelo,
+                                                            responde y vuelve a dormirse
+21:04  Vuelves a casa y entras para jugar.               -> la IA se detiene en seco; la GPU es tuya
 ```
 
 ## El panorama general: recortar el consumo base
@@ -206,11 +204,11 @@ El instalador pregunta este tiempo durante la instalación; cámbialo después c
 Nada aquí está diseñado para atraparte:
 
 ```bash
-sudo ./uninstall.sh         # o, una vez instalado:  mooch uninstall
+mooch uninstall
 ```
 
 Se elimina todo lo que creó el instalador — la cuenta, las imágenes, los modelos, el directorio
-compartido y la única regla de sistema. `KEEP_DATA=1 sudo ./uninstall.sh` conserva tu modelo
+compartido y los dos archivos de sistema. `KEEP_DATA=1 sudo ./uninstall.sh` conserva tu modelo
 descargado si piensas volver.
 
 ## La seguridad en una frase
@@ -230,8 +228,3 @@ entre amigos.
 
 MIT — ver [LICENSE](LICENSE). Cógelo, ejecútalo, cámbialo, distribúyelo. Solo no nos culpes si tu
 factura de la luz desarrolla una personalidad.
-
----
-
-*Traducción al español de [README.md](README.md). El resto de la documentación (`SECURITY.md`,
-`docs/`) está en inglés.*

@@ -52,14 +52,12 @@ abonnementen.
 ## Een dag uit het leven
 
 ```
-08:12  Je start de pc op en logt in om het nieuws te lezen.  -> de AI blijft uit, de GPU is van jou
-09:00  Je gaat naar je werk.                                 -> de pc schakelt zichzelf uit
-14:30  Je andere machine heeft een antwoord nodig.           -> hij stuurt een magic packet; de pc
-                                                                wordt wakker, laadt het model,
-                                                                antwoordt en gaat weer slapen
-21:04  Je komt thuis en logt in om te spelen.                -> de AI gaat midden in een zin opzij
-21:05  Je game bezit de hele GPU.                            -> zoals het hoort
-23:40  Je zet alles uit.                                     -> alles slaapt al
+08:12  Je start de pc op en logt in om het nieuws te lezen.      -> de AI blijft uit, de GPU is van jou
+09:00  Je gaat naar je werk.                                     -> je zet hem zelf uit; hij schakelt zichzelf
+                                                                    alleen uit als niemand is ingelogd
+14:30  Je mini-pc die altijd aan staat heeft een antwoord nodig. -> hij wekt de pc, die het model laadt,
+                                                                    antwoordt en weer in slaap valt
+21:04  Je komt thuis en logt in om te spelen.                    -> de AI stopt meteen; de GPU is van jou
 ```
 
 ## Het grotere plaatje: de basislast verlagen
@@ -209,11 +207,11 @@ De installer vraagt deze vertraging tijdens de installatie; wijzig hem later wan
 Niets hier is ontworpen om je vast te houden:
 
 ```bash
-sudo ./uninstall.sh         # of, eenmaal geinstalleerd:  mooch uninstall
+mooch uninstall
 ```
 
 Alles wat de installer heeft aangemaakt wordt verwijderd — de account, de images, de modellen, de
-gedeelde map en de enkele systeemregel. `KEEP_DATA=1 sudo ./uninstall.sh` bewaart je gedownloade
+gedeelde map en de twee systeembestanden. `KEEP_DATA=1 sudo ./uninstall.sh` bewaart je gedownloade
 model als je van plan bent terug te komen.
 
 ## Beveiliging in één adem
@@ -233,8 +231,3 @@ die niets deed, dan ben je onder vrienden.
 
 MIT — zie [LICENSE](LICENSE). Neem het, draai het, verander het, verspreid het. Geef ons alleen niet
 de schuld als je energierekening een persoonlijkheid ontwikkelt.
-
----
-
-*Nederlandse vertaling van [README.md](README.md). De rest van de documentatie (`SECURITY.md`,
-`docs/`) is in het Engels.*

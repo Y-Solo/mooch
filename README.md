@@ -15,13 +15,12 @@
 A gaming PC is a small miracle of engineering. It also spends most of its life at 3% load,
 waiting for you to have free time.
 
-Meanwhile, everyone is being sold an "AI PC" — a second, expensive machine that does *only*
-inference — or a monthly subscription that rents you a slice of someone else's data centre and
-quietly meters every token you type. Both cost money. The second one also costs electricity,
-twice: once to run your idle gaming rig, and once to run the machine you bought because the
-first one wasn't doing anything.
+Meanwhile you are offered two expensive answers: buy an "AI PC" — a second machine that does
+*only* inference — or rent, by subscription, a slice of someone else's data centre that meters
+every token you type. Two extra bills, for capacity you need only now and then.
 
-That felt backwards.
+That is the wrong way round. The expensive machine is already sitting under your desk, switched
+off.
 
 You already own the expensive part. A modern GPU is exactly the hardware a small language model
 wants. So instead of buying a new box, **let the box you have do the work while you are not
@@ -37,12 +36,14 @@ language model, it never leaves crumbs on the counter, and it pays you in saved 
 
 ## What it does
 
-- Runs a local LLM on your own hardware (via [Strata](https://github.com/Niko1221/Strata)),
-  reachable by any OpenAI-compatible client on your LAN.
+- Runs a local LLM on your own hardware (via [Strata](https://github.com/Niko1221/Strata)), so the
+  **Hermes Agent** on your always-on box can use it as its model — and so can any other
+  OpenAI-compatible client on your LAN.
 - Wakes the PC on demand with a Wake-on-LAN packet — the PC stays **off** the rest of the time.
 - **Gets out of the way the instant a human logs in.** Playing a game and serving an AI do not
   share a GPU gracefully; this one knows its place.
-- **Powers itself off when idle.** No daemon quietly warming your office at 2 a.m.
+- **Powers itself off when idle.** If it was woken for a request and nobody logged in, it switches
+  itself back off after a delay — no daemon quietly warming your office at 2 a.m.
 - **Nothing leaves your home.** No cloud, no account, no API key, nobody counting your tokens.
 - Installing needs `root` once. Using it — picking models, checking status, uninstalling — does
   not need `root` at all.
@@ -51,12 +52,11 @@ language model, it never leaves crumbs on the counter, and it pays you in saved 
 
 ```
 08:12  You boot the PC and log in to check the news.  -> the AI stays off, the GPU is yours
-09:00  You leave for work.                            -> the PC powers itself down
-14:30  Your other machine needs an answer.            -> it sends a magic packet; the PC wakes,
-                                                         loads the model, answers, goes quiet
-21:04  You come home and log in to play.              -> the AI steps aside mid-sentence
-21:05  Your game owns the whole GPU.                  -> as it should
-23:40  You shut down for the day.                     -> everything is already asleep
+09:00  You leave for work.                            -> you shut it down yourself; it only powers
+                                                         itself off when nobody logged in
+14:30  Your always-on mini-PC needs an answer.        -> it wakes the PC, which loads the model,
+                                                         answers, then goes quiet again
+21:04  You come home and log in to play.              -> the AI stops dead; the GPU is yours
 ```
 
 ## The bigger picture: shrink the baseline
@@ -74,8 +74,9 @@ LXC (community-maintained helper below), and now you have an assistant that is a
 the price of a lightbulb.
 
 That tiny box cannot run a serious model, and it should not try. This is where MOOCH does its
-part: the small, always-on agent **wakes the gaming PC only when a real model is needed**, gets
-its answer, and the big machine goes straight back to sleep.
+part: the agent asks for its local model, gets no answer, and a small piece of MOOCH on the
+always-on box wakes the gaming PC with a magic packet. The request goes through, the answer comes
+back, and the big machine goes straight back to sleep.
 
 Two machines, each doing what it is good at:
 
@@ -86,9 +87,15 @@ The result is a home whose power floor stays where you set it — and a 400-watt
 it earns its keep, not because leaving it on was the path of least resistance.
 
 ```bash
-# On your Proxmox host — one command, community-maintained helper:
+# On your Proxmox host — this community helper builds a Debian 13 LXC and
+# installs Hermes Agent inside it:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
+
+That helper is a **Proxmox VE** script: by default it creates an unprivileged **Debian 13** LXC
+(2 vCPU, 4 GB RAM, 20 GB disk). It has nothing to do with MOOCH's own Bluefin-only testing. It is
+community-maintained and the command above follows its `main` branch, so check its source page for
+the version and defaults you will actually get.
 
 Then point that agent's local model at MOOCH (see Hermes Agent's *Local Models* guide).
 
@@ -130,10 +137,11 @@ The installer explains each step as it goes, checks your hardware, and — at th
 small **prompt you can paste into the Hermes Agent you self-host on your always-on mini-PC**, so
 it learns how to talk to this machine on its own. No configuration files to write by hand.
 
-Then pick a model. Any model. No root, no editing, no list of "approved" choices:
+Then pick a model, **on the gaming PC**. Any model. No root, no editing, no list of "approved"
+choices:
 
 ```bash
-mooch pull inkling-2-mini/SQ-10
+mooch pull inkling-2-mini/SQ-10        # run this ON the gaming PC
 ```
 
 That is the whole ritual.
@@ -170,7 +178,8 @@ mooch current                    # what is loaded
 mooch ls                         # what you have pulled
 ```
 
-Models download on first start. Switching takes effect without a reboot and without root.
+Run them on the gaming PC: it is the machine that holds the models. They download on first start,
+and switching takes effect without a reboot and without root.
 
 ## Settings (no root, no restart)
 
@@ -203,12 +212,12 @@ The installer asks for this delay during install; change it any time afterwards 
 Nothing here is designed to trap you:
 
 ```bash
-sudo ./uninstall.sh         # or, once installed:  mooch uninstall
+mooch uninstall
 ```
 
 Everything the installer created is removed — the account, the images, the models, the shared
-directory and the single system rule. `KEEP_DATA=1 sudo ./uninstall.sh` keeps your downloaded
-model if you plan to come back.
+directory and the two system files. If you plan to come back, the uninstaller in the checkout
+(`KEEP_DATA=1 sudo ./uninstall.sh`) backs your model up first.
 
 ## Security in one breath
 

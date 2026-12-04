@@ -52,13 +52,11 @@ modello linguistico, non lascia mai briciole sul piano di lavoro e ti paga in ab
 
 ```
 08:12  Accendi il PC e fai l'accesso per leggere le notizie.  -> l'IA resta spenta, la GPU e tua
-09:00  Esci per andare al lavoro.                             -> il PC si spegne da solo
-14:30  L'altra tua macchina ha bisogno di una risposta.       -> manda un pacchetto magico; il PC si
-                                                                sveglia, carica il modello, risponde
-                                                                e torna a dormire
-21:04  Torni a casa e fai l'accesso per giocare.              -> l'IA si fa da parte a meta frase
-21:05  Il tuo gioco possiede l'intera GPU.                    -> come deve essere
-23:40  Spegni per oggi.                                       -> tutto sta gia dormendo
+09:00  Esci per andare al lavoro.                             -> lo spegni tu; si spegne da solo solo se
+                                                                nessuno ha fatto l'accesso
+14:30  Il tuo mini-PC sempre acceso ha bisogno di risposta.   -> sveglia il PC, che carica il modello,
+                                                                risponde e torna a dormire
+21:04  Torni a casa e fai l'accesso per giocare.              -> l'IA si ferma di colpo; la GPU e tua
 ```
 
 ## Il quadro generale: ridurre il consumo di base
@@ -204,11 +202,11 @@ L'installer chiede questo tempo durante l'installazione; cambialo poi in qualsia
 Niente qui è pensato per intrappolarti:
 
 ```bash
-sudo ./uninstall.sh         # oppure, una volta installato:  mooch uninstall
+mooch uninstall
 ```
 
 Tutto ciò che l'installer ha creato viene rimosso — l'account, le immagini, i modelli, la directory
-condivisa e l'unica regola di sistema. `KEEP_DATA=1 sudo ./uninstall.sh` conserva il modello
+condivisa e i due file di sistema. `KEEP_DATA=1 sudo ./uninstall.sh` conserva il modello
 scaricato se pensi di tornare.
 
 ## La sicurezza in un respiro
@@ -228,8 +226,3 @@ sei tra amici.
 
 MIT — vedi [LICENSE](LICENSE). Prendilo, eseguilo, cambialo, distribuiscilo. Solo non dare la colpa a
 noi se la tua bolletta della luce sviluppa una personalità.
-
----
-
-*Traduzione italiana di [README.md](README.md). Il resto della documentazione (`SECURITY.md`,
-`docs/`) è in inglese.*

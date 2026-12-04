@@ -51,13 +51,11 @@ językowy, nigdy nie zostawia okruszków na blacie i płaci ci w zaoszczędzonyc
 
 ```
 08:12  Wlaczasz komputer i logujesz sie, by poczytac wiadomosci.  -> AI pozostaje wylaczone, GPU jest twoje
-09:00  Wychodzisz do pracy.                                       -> komputer sam sie wylacza
-14:30  Twoja druga maszyna potrzebuje odpowiedzi.                 -> wysyla magiczny pakiet; komputer
-                                                                     budzi sie, laduje model, odpowiada
-                                                                     i wraca do snu
-21:04  Wracasz do domu i logujesz sie, by pograc.                 -> AI schodzi na bok w polowie zdania
-21:05  Twoja gra zajmuje caly GPU.                                -> tak jak powinno byc
-23:40  Wylaczasz wszystko na dzis.                                -> wszystko juz spi
+09:00  Wychodzisz do pracy.                                       -> wylaczasz go sam; sam wylaczy sie tylko,
+                                                                     gdy nikt sie nie zalogowal
+14:30  Twoj mini-PC (zawsze wlaczony) potrzebuje odpowiedzi.      -> budzi komputer, ktory laduje model,
+                                                                     odpowiada i wraca do snu
+21:04  Wracasz do domu i logujesz sie, by pograc.                 -> AI zatrzymuje sie natychmiast; GPU jest twoje
 ```
 
 ## Szerszy obraz: obniżenie zużycia bazowego
@@ -205,11 +203,11 @@ Instalator pyta o ten czas podczas instalacji; zmień go później w dowolnym mo
 Nic tutaj nie jest zaprojektowane, by cię uwięzić:
 
 ```bash
-sudo ./uninstall.sh         # albo, po instalacji:  mooch uninstall
+mooch uninstall
 ```
 
 Wszystko, co utworzył instalator, jest usuwane — konto, obrazy, modele, katalog współdzielony i
-jedyna reguła systemowa. `KEEP_DATA=1 sudo ./uninstall.sh` zachowa pobrany model, jeśli planujesz
+dwa pliki systemowe. `KEEP_DATA=1 sudo ./uninstall.sh` zachowa pobrany model, jeśli planujesz
 wrócić.
 
 ## Bezpieczeństwo w jednym zdaniu
@@ -229,8 +227,3 @@ który nic nie robi, jesteś wśród swoich.
 
 MIT — zobacz [LICENSE](LICENSE). Weź, uruchom, zmień, rozpowszechniaj. Tylko nie obwiniaj nas, jeśli
 twój rachunek za prąd nabierze osobowości.
-
----
-
-*Polskie tłumaczenie [README.md](README.md). Reszta dokumentacji (`SECURITY.md`, `docs/`) jest po
-angielsku.*

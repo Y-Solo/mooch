@@ -54,13 +54,11 @@ Abos.
 
 ```
 08:12  Du startest den PC und meldest dich an, um Nachrichten zu lesen.  -> die KI bleibt aus, die GPU gehoert dir
-09:00  Du gehst zur Arbeit.                                             -> der PC schaltet sich selbst ab
-14:30  Deine andere Maschine braucht eine Antwort.                      -> sie sendet ein Magic Packet; der PC
-                                                                           wacht auf, laedt das Modell, antwortet
-                                                                           und schlaeft wieder ein
-21:04  Du kommst heim und meldest dich zum Spielen an.                  -> die KI tritt mitten im Satz zur Seite
-21:05  Dein Spiel besitzt die ganze GPU.                                -> wie es sein soll
-23:40  Du faehrst alles herunter.                                       -> alles schlaeft bereits
+09:00  Du gehst zur Arbeit.                                             -> du schaltest ihn selbst aus; er schaltet
+                                                                           sich nur ab, wenn niemand angemeldet ist
+14:30  Dein immer laufender Mini-PC braucht eine Antwort.               -> er weckt den PC, der das Modell laedt,
+                                                                           antwortet und dann wieder einschlaeft
+21:04  Du kommst heim und meldest dich zum Spielen an.                  -> die KI stoppt sofort; die GPU gehoert dir
 ```
 
 ## Das große Ganze: die Grundlast senken
@@ -212,11 +210,11 @@ Der Installer fragt diese Frist während der Installation ab; ändere sie späte
 Nichts hier ist darauf ausgelegt, dich festzuhalten:
 
 ```bash
-sudo ./uninstall.sh         # oder, wenn installiert:  mooch uninstall
+mooch uninstall
 ```
 
 Alles, was der Installer angelegt hat, wird entfernt — das Konto, die Images, die Modelle, das
-gemeinsame Verzeichnis und die einzige Systemregel. `KEEP_DATA=1 sudo ./uninstall.sh` behält dein
+gemeinsame Verzeichnis und die zwei Systemdateien. `KEEP_DATA=1 sudo ./uninstall.sh` behält dein
 heruntergeladenes Modell, falls du zurückkommst.
 
 ## Sicherheit in einem Atemzug
@@ -236,8 +234,3 @@ untätig war, bist du unter Freunden.
 
 MIT — siehe [LICENSE](LICENSE). Nimm es, führe es aus, ändere es, verbreite es. Beschuldige uns nur
 nicht, wenn deine Stromrechnung eine Persönlichkeit entwickelt.
-
----
-
-*Deutsche Übersetzung von [README.md](README.md). Der Rest der Dokumentation (`SECURITY.md`,
-`docs/`) ist auf Englisch.*
