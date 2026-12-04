@@ -309,9 +309,8 @@ ensure_share() {
 # --- privileged helper + uninstaller (root-owned, used by pkexec) -------------
 install_admin() {
     log "Privileged helper (pkexec) + uninstaller"
-    run install -d -m 0755 /usr/local/lib/llm-headless
-    run install -m 0755 "$SELF/admin/llm-headless-admin" /usr/local/bin/llm-headless-admin
-    run install -m 0755 "$SELF/uninstall.sh" /usr/local/lib/llm-headless/uninstall.sh
+    run install -D -m 0755 "$SELF/admin/llm-headless-admin" /usr/local/bin/llm-headless-admin
+    run install -D -m 0755 "$SELF/uninstall.sh" /usr/local/lib/llm-headless/uninstall.sh
     ok "/usr/local/bin/llm-headless-admin"
 }
 
