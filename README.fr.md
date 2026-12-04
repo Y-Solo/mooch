@@ -210,11 +210,10 @@ mooch rm inkling-2-mini-SQ-15  # supprimer (demande confirmation)
 
 ## Les moteurs
 
-Le modèle tourne dans un conteneur, et MOOCH se moque de savoir quel moteur est dedans. Trois sont fournis :
+Le modèle tourne dans un conteneur, et MOOCH se moque de savoir quel moteur est dedans. Deux sont fournis :
 
 | Moteur | Ce que c'est | Image |
 |---|---|---|
-| **strata** | les packs de Strata — le chemin testé | préconstruite, épinglée |
 | **polystrata** | le fork de Strata avec son propre moteur (GGUF, plus de modèles) | construite chez toi depuis un ref épinglé |
 | **llamacpp** | le serveur de llama.cpp, n'importe quel GGUF de Hugging Face | préconstruite, épinglée par digest |
 
@@ -233,7 +232,6 @@ Et compare-les **dans ta propre session**, sur le GPU, sans root — l'un après
 que tu veux :
 
 ```bash
-mooch try --engine strata    inkling-2-mini/SQ-10
 mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
 mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
 mooch try --stop

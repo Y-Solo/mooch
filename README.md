@@ -201,11 +201,10 @@ Run them on the gaming PC: it is the machine that holds the models. They downloa
 
 ## Engines
 
-The model runs in a container, and MOOCH does not care which engine is inside it. Three ship:
+The model runs in a container, and MOOCH does not care which engine is inside it. Two ship:
 
 | Engine | What it is | Image |
 |---|---|---|
-| **strata** | Strata's own packs — the tested path | prebuilt, pinned |
 | **polystrata** | the Strata fork with its own engine (GGUF, more models) | built on your machine from a pinned ref |
 | **llamacpp** | llama.cpp's server, any GGUF from Hugging Face | prebuilt, digest-pinned |
 
@@ -216,7 +215,7 @@ The installer **asks** which engine the always-on session should run, and you ca
 preference later:
 
 ```bash
-sudo ./install.sh --engine polystrata     # answer it up front instead (unattended installs); default: strata
+sudo ./install.sh --engine polystrata     # answer it up front instead (unattended installs); default: llamacpp
 mooch engines                             # what is installed, and what each one is
 mooch set engine llamacpp                 # the preference (apply it with: mooch restart)
 ```
@@ -231,7 +230,6 @@ And compare them **in your own session**, on the GPU, with no root — one after
 setting you like:
 
 ```bash
-mooch try --engine strata    inkling-2-mini/SQ-10
 mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
 mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
 mooch try --stop

@@ -205,11 +205,10 @@ Eseguili sul PC da gaming: è la macchina che custodisce i modelli. Si scaricano
 
 ## Motori
 
-Il modello gira in un container, e a MOOCH non importa quale motore ci sia dentro. Ne forniamo tre:
+Il modello gira in un container, e a MOOCH non importa quale motore ci sia dentro. Ne forniamo due:
 
 | Motore | Cos'è | Immagine |
 |---|---|---|
-| **strata** | i pacchetti di Strata — il percorso collaudato | precompilata, bloccata |
 | **polystrata** | il fork di Strata con il suo motore (GGUF, più modelli) | costruita sulla tua macchina da una ref bloccata |
 | **llamacpp** | il server di llama.cpp, qualsiasi GGUF da Hugging Face | precompilata, bloccata per digest |
 
@@ -220,7 +219,7 @@ Scegli quello che la sessione sempre accesa esegue al momento dell'installazione
 preferenza in seguito:
 
 ```bash
-sudo ./install.sh --engine polystrata     # default: strata
+sudo ./install.sh --engine polystrata     # default: llamacpp
 mooch engines                             # cosa è installato, e cos'è ciascuno
 mooch set engine llamacpp                 # la preferenza (applicala con: mooch restart)
 ```
@@ -229,7 +228,6 @@ E confrontali **nella tua sessione**, sulla GPU, senza root — uno dopo l'altro
 impostazione tu voglia:
 
 ```bash
-mooch try --engine strata    inkling-2-mini/SQ-10
 mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
 mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
 mooch try --stop

@@ -46,7 +46,7 @@ sec "2. Deployed files"
 for f in "$UNIT_DIR/llm.container" "$UNIT_DIR/llm-controller.container" "$CFG" "$ADMIN"; do
     [ -f "$f" ] && ok "$f" || ko "$f MISSING"
 done
-inf "engine: $(sed -n 's/^ENGINE=//p' "$SHARED/settings.conf" 2>/dev/null | head -1 || echo strata)"
+inf "engine: $(sed -n 's/^ENGINE=//p' "$SHARED/settings.conf" 2>/dev/null | head -1 || echo llamacpp)"
 if ls "$SHARED"/engines/*.conf >/dev/null 2>&1; then
     ok "engines: $(ls "$SHARED"/engines/*.conf 2>/dev/null | sed -n 's|.*/||;s|\.conf$||p' | tr '\n' ' ')"
 else
@@ -66,7 +66,7 @@ if [ -d "$SHARED/data" ]; then
 fi
 
 sec "3. Podman images"
-as_llm podman images --format '  {{.Repository}}:{{.Tag}}  ({{.Size}})' 2>/dev/null | grep -Ei 'llm|strata|llama|engine-' || ko "no images"
+as_llm podman images --format '  {{.Repository}}:{{.Tag}}  ({{.Size}})' 2>/dev/null | grep -Ei 'llm|llama|engine-' || ko "no images"
 
 sec "4. systemd units (user $LLM_USER)"
 u list-units 'llm*' --all --no-pager 2>/dev/null | sed 's/^/  /'

@@ -205,11 +205,10 @@ Ejecútalos en el PC gaming: es la máquina que guarda los modelos. Se descargan
 
 ## Motores
 
-El modelo se ejecuta en un contenedor, y a MOOCH le da igual qué motor haya dentro. Vienen tres:
+El modelo se ejecuta en un contenedor, y a MOOCH le da igual qué motor haya dentro. Vienen dos:
 
 | Motor | Qué es | Imagen |
 |---|---|---|
-| **strata** | los propios packs de Strata — la ruta probada | precompilada, fijada |
 | **polystrata** | el fork de Strata con su propio motor (GGUF, más modelos) | compilada en tu máquina desde una ref fijada |
 | **llamacpp** | el servidor de llama.cpp, cualquier GGUF de Hugging Face | precompilada, fijada por digest |
 
@@ -230,7 +229,6 @@ Y compáralos **en tu propia sesión**, sobre la GPU, sin root — uno tras otro
 quieras:
 
 ```bash
-mooch try --engine strata    inkling-2-mini/SQ-10
 mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
 mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
 mooch try --stop

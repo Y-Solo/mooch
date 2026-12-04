@@ -105,7 +105,7 @@ require_group() {
 engine_exists() { [ -r "$ENGINES_DIR/$1.conf" ]; }
 engine_names()  { ls "$ENGINES_DIR" 2>/dev/null | sed -n 's/\.conf$//p' | sort; }
 engine_get()    { [ -r "$ENGINES_DIR/$1.conf" ] && sed -n "s/^$2=//p" "$ENGINES_DIR/$1.conf" | head -1 || true; }
-current_engine() { local e; e="$(read_setting ENGINE)"; printf '%s' "${e:-strata}"; }
+current_engine() { local e; e="$(read_setting ENGINE)"; printf '%s' "${e:-llamacpp}"; }
 
 # The active model reference. An install made before the engine refactor only
 # has FAMILY/MODEL, so fall back to them.
@@ -687,7 +687,7 @@ cmd_try() {
     # --- the environment the container gets -----------------------------------
     # Each descriptor key (MODEL_ENV, TUNING_ENV, DEFAULT_ENV, ENV_STORE) is a
     # LIST of KEY=VALUE pairs: every pair must land on its OWN line, or the
-    # container gets one variable whose value is all the others. (strata then
+    # container gets one variable whose value is all the others. (the engine then
     # reads "--context '256k KV=q4_0 VISION=off'" and refuses to start.)
     {
         echo "# Written by 'mooch try' - engine: $engine, model: $ref"

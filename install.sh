@@ -37,12 +37,11 @@ CALLER="${SUDO_USER:-}"
 POLKIT_RULE_NAME="50-mooch.rules"
 POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
 
-ENGINE="strata"             # which engine the LLM session runs (engines/<name>.conf)
+ENGINE="llamacpp"           # which engine the LLM session runs (engines/<name>.conf)
 ENGINE_ARG_SET=0            # 1 when --engine was passed (then the engine is not asked)
 ENGINE_REF_ARG=""           # --engine-ref: override the source ref of a built engine
 ENGINE_REF=""               # the engine's resolved, PINNED image (set in build_images)
-STRATA_VER="0.2.20"
-STRATA_IMAGE=""             # explicit image override (--strata-image)
+ENGINE_IMAGE=""             # explicit image override (--engine-image)
 GPU_FLAVOR_KEY="FLAVOR_DEFAULT"
 CUDA_ARCH="89"
 POWEROFF_BACKEND="auto"     # auto | polkit | none
@@ -96,9 +95,9 @@ intro() {
   It writes nothing to /usr except one helper, and to /etc only two small files:
   one polkit rule and one Wake-on-LAN link. Uninstall puts everything back.
 
-  Along the way it will ask you two things: which engine the AI runs (strata,
-  polystrata or llama.cpp), and after how long of inactivity the PC should power
-  itself off. Both can be changed later, without root.
+  Along the way it will ask you two things: which engine the AI runs (the list is
+  read from engines/, one file per engine), and after how long of inactivity the
+  PC should power itself off. Both can be changed later, without root.
 TXT
     printf '\n'
 }
@@ -141,10 +140,10 @@ Usage: sudo ./install.sh [options]
 
 Options:
   --engine NAME          Which engine the LLM session runs: a file engines/NAME.conf
-                         (shipped: strata, polystrata, llamacpp). Default: strata
+                         (the shipped ones live in engines/). Default: llamacpp
   --engine-ref REF       Override the source ref of an engine MOOCH builds from
                          source (a tag, or 'latest')
-  --strata-image TAG     Override the resolved engine image (default: from the GPU)
+  --engine-image TAG     Override the resolved engine image (default: from the GPU)
   --poweroff-backend B   auto (default) | polkit | none
   --dry-run              Detect everything and print the setup prompt, change nothing
   -h, --help             This help
@@ -167,8 +166,8 @@ parse_args() {
             --engine=*) ENGINE="${1#*=}"; ENGINE_ARG_SET=1; shift ;;
             --engine-ref) ENGINE_REF_ARG="${2:-}"; shift 2 ;;
             --engine-ref=*) ENGINE_REF_ARG="${1#*=}"; shift ;;
-            --strata-image) STRATA_IMAGE="${2:-}"; shift 2 ;;
-            --strata-image=*) STRATA_IMAGE="${1#*=}"; shift ;;
+            --engine-image) ENGINE_IMAGE="${2:-}"; shift 2 ;;
+            --engine-image=*) ENGINE_IMAGE="${1#*=}"; shift ;;
             --poweroff-backend) POWEROFF_BACKEND="${2:-}"; shift 2 ;;
             --poweroff-backend=*) POWEROFF_BACKEND="${1#*=}"; shift ;;
             --dry-run) DRY_RUN=1; shift ;;
@@ -348,7 +347,7 @@ detect_gpu() {
 # The engine's resolved, PINNED image ref for this GPU ("" when it must be built).
 resolve_engine_image() {
     local img flavor digest
-    if [ -n "$STRATA_IMAGE" ]; then printf '%s' "$STRATA_IMAGE"; return 0; fi
+    if [ -n "$ENGINE_IMAGE" ]; then printf '%s' "$ENGINE_IMAGE"; return 0; fi
     img="$(engine_get IMAGE)"
     [ -n "$img" ] || return 0
     flavor="$(engine_get "$GPU_FLAVOR_KEY")"; flavor="${flavor:-$(engine_get FLAVOR_DEFAULT)}"
@@ -624,7 +623,7 @@ ensure_share() {
     run install -d -m 2770 -o "$LLM_USER" -g "$LLM_GROUP" "$SHARED_DIR"
     if [ ! -e "$SHARED_DIR/models.conf" ]; then
         run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/models.conf" "$SHARED_DIR/models.conf"
-        # The shipped default model belongs to the default engine (strata). On any
+        # The shipped default model belongs to the default engine. On any
         # other engine that reference is refused, so start from the engine's own
         # DEFAULT_MODEL when it declares one.
         local dmodel; dmodel="$(engine_get DEFAULT_MODEL)"

@@ -100,7 +100,7 @@ inf "model store: $(du -sh "$SHARED/data" 2>/dev/null | cut -f1) in $SHARED/data
 
 sec "4b. Engine descriptors"
 ENG="$(sed -n 's/^ENGINE=//p' "$SHARED/settings.conf" 2>/dev/null | head -1)"
-[ -n "$ENG" ] || ENG=strata
+[ -n "$ENG" ] || ENG=llamacpp
 inf "active engine (settings.conf): $ENG"
 [ -r "$SHARED/engines/$ENG.conf" ] && ok "descriptor of the active engine: $SHARED/engines/$ENG.conf" \
     || ko "no descriptor for '$ENG' -> the supervisor cannot start anything"
@@ -181,8 +181,8 @@ imgs="$(as_llm podman images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null)"
 for want in localhost/llm:latest localhost/llm-controller:latest; do
     grep -qx "$want" <<<"$imgs" && ok "$want" || ko "$want MISSING"
 done
-inf "engine: $(sed -n 's/^ENGINE=//p' "$SHARED/settings.conf" 2>/dev/null | head -1 || echo strata)"
-grep -qE 'strata|llama\.cpp|engine-' <<<"$imgs" && ok "engine base image present" \
+inf "engine: $(sed -n 's/^ENGINE=//p' "$SHARED/settings.conf" 2>/dev/null | head -1 || echo llamacpp)"
+grep -qE 'llama\.cpp|engine-' <<<"$imgs" && ok "engine base image present" \
     || warn "engine base image not found in the '$LLM_USER' storage"
 # The image of the ACTIVE engine must be there, or the always-on LLM cannot start.
 aimg="$(sed -n 's/^IMAGE=//p' "$SHARED/engines/${ENG:-strata}.conf" 2>/dev/null | head -1)"

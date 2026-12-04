@@ -203,11 +203,10 @@ Uruchom je na komputerze do gier: to maszyna, która trzyma modele. Pobierają s
 
 ## Silniki
 
-Model działa w kontenerze, a MOOCH nie dba o to, jaki silnik ma w środku. Dostępne są trzy:
+Model działa w kontenerze, a MOOCH nie dba o to, jaki silnik ma w środku. Dostępne są dwa:
 
 | Silnik | Co to jest | Obraz |
 |---|---|---|
-| **strata** | własne paczki Strata — przetestowana ścieżka | gotowy, przypięty |
 | **polystrata** | fork Strata z własnym silnikiem (GGUF, więcej modeli) | budowany na twojej maszynie z przypiętego refa |
 | **llamacpp** | serwer llama.cpp, dowolny GGUF z Hugging Face | gotowy, przypięty do digestu |
 
@@ -228,7 +227,6 @@ I porównaj je **we własnej sesji**, na GPU, bez roota — jeden po drugim, z d
 jakie chcesz:
 
 ```bash
-mooch try --engine strata    inkling-2-mini/SQ-10
 mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
 mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
 mooch try --stop

@@ -5,7 +5,7 @@
 # (/ctrl/engines/<engine>.conf, deployed by the installer) and starts the command
 # that descriptor names, with the environment the descriptor asks for.
 #
-#  - the engine is ENGINE=... in /ctrl/settings.conf (default: strata);
+#  - the engine is ENGINE=... in /ctrl/settings.conf (default: llamacpp);
 #  - the model and the tuning come from /ctrl/models.conf;
 #  - the engine restarts when models.conf changes (a model switch, no root);
 #  - the GPU stays free while /ctrl/stop (a human is logged in) OR /ctrl/try (a
@@ -95,7 +95,7 @@ read_user_env() {
 # --- which engine, and how to start it ---------------------------------------
 ENGINE=""
 if [ -r "$SETTINGS" ]; then ENGINE="$(sed -n 's/^ENGINE=//p' "$SETTINGS" | head -1)"; fi
-[ -n "$ENGINE" ] || ENGINE=strata
+[ -n "$ENGINE" ] || ENGINE=llamacpp
 CMD="$(desc "$ENGINE" CMD)"
 WORKDIR="$(desc "$ENGINE" WORKDIR)"
 

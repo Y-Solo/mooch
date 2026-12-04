@@ -96,9 +96,9 @@ privileges at all. Uninstalling removes everything it created.
 MOOCH runs **any** engine: each one is a file, `engines/<name>.conf`, that says where its image comes
 from and how to start it. What that changes for trust:
 
-- **`strata`, `llamacpp`** — a **prebuilt upstream image**, pinned in the descriptor: a version tag,
-  or an `@sha256:` digest (llama.cpp is digest-pinned). MOOCH verifies nothing about them; they are
-  the upstream projects' images, and the descriptor names the exact bytes.
+- **`llamacpp`** — a **prebuilt upstream image**, pinned in the descriptor by an `@sha256:` digest.
+  MOOCH verifies nothing about it; it is the upstream project's image, and the descriptor names the
+  exact bytes.
 - **`polystrata`** — no prebuilt image exists, so the installer **builds it on your machine** from
   the upstream repository. The trust anchor is a **git commit**, not a signature: read it before you
   install, the way you would read `install.sh`. The descriptor ships `BUILD_REF=latest`, which the

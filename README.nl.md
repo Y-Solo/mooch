@@ -207,11 +207,10 @@ Voer ze uit op de gaming-pc: dat is de machine die de modellen bevat. Ze worden 
 ## Engines
 
 Het model draait in een container, en het maakt MOOCH niet uit welke engine erin zit. Er worden er
-drie meegeleverd:
+twee meegeleverd:
 
 | Engine | Wat het is | Image |
 |---|---|---|
-| **strata** | Strata's eigen packs — het geteste pad | voorgebouwd, gepind |
 | **polystrata** | de Strata-fork met zijn eigen engine (GGUF, meer modellen) | op je machine gebouwd vanaf een gepinde ref |
 | **llamacpp** | llama.cpp's server, elke GGUF van Hugging Face | voorgebouwd, digest-gepind |
 
@@ -223,7 +222,7 @@ Kies welke de sessie die altijd aan staat draait tijdens de installatie, en beki
 voorkeur later:
 
 ```bash
-sudo ./install.sh --engine polystrata     # default: strata
+sudo ./install.sh --engine polystrata     # default: llamacpp
 mooch engines                             # what is installed, and what each one is
 mooch set engine llamacpp                 # the preference (apply it with: mooch restart)
 ```
@@ -232,7 +231,6 @@ En vergelijk ze **in je eigen sessie**, op de GPU, zonder root — de een na de 
 instelling je maar wilt:
 
 ```bash
-mooch try --engine strata    inkling-2-mini/SQ-10
 mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
 mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
 mooch try --stop

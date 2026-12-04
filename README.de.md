@@ -210,12 +210,11 @@ Lauf sie auf dem Gaming-PC: er ist die Maschine, die die Modelle hält. Sie werd
 
 ## Engines
 
-Das Modell läuft in einem Container, und MOOCH ist es egal, welche Engine darin steckt. Drei sind
+Das Modell läuft in einem Container, und MOOCH ist es egal, welche Engine darin steckt. Zwei sind
 an Bord:
 
 | Engine | Was es ist | Image |
 |---|---|---|
-| **strata** | Stratas eigene Packs — der getestete Weg | vorgebaut, gepinnt |
 | **polystrata** | der Strata-Fork mit eigener Engine (GGUF, mehr Modelle) | auf deiner Maschine aus einem gepinnten Ref gebaut |
 | **llamacpp** | llama.cpps Server, jedes GGUF von Hugging Face | vorgebaut, per Digest gepinnt |
 
@@ -236,7 +235,6 @@ Und vergleiche sie **in deiner eigenen Sitzung**, auf der GPU, ohne root — ein
 mit welcher Einstellung du willst:
 
 ```bash
-mooch try --engine strata    inkling-2-mini/SQ-10
 mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
 mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
 mooch try --stop
