@@ -162,9 +162,6 @@ mooch ls                         # what you have pulled
 
 Models download on first start. Switching takes effect without a reboot and without root.
 
-There is also a friendly **GUI** in your applications menu — status, model picker, restart, and a
-one-click **uninstall** — for the days you would rather click than type.
-
 ## Settings (no root, no restart)
 
 Two knobs matter day to day, and both live in a plain file you can change without `sudo` — the
@@ -177,8 +174,8 @@ mooch set idle 0             # never power off automatically
 mooch set clients 192.168.1.20,127.0.0.1
 ```
 
-The installer asks for this delay during install, and you can change it any time afterwards —
-from the CLI or the GUI (**MOOCH → Settings**).
+The installer asks for this delay during install; change it any time afterwards with
+`mooch set idle <seconds>`.
 
 ## Requirements
 
@@ -196,7 +193,7 @@ from the CLI or the GUI (**MOOCH → Settings**).
 Nothing here is designed to trap you:
 
 ```bash
-sudo ./uninstall.sh         # or: "MOOCH" -> Uninstall, from the menu
+sudo ./uninstall.sh         # or, once installed:  mooch uninstall
 ```
 
 Everything the installer created is removed — the account, the images, the models, the shared

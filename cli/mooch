@@ -25,7 +25,8 @@ Usage:
   mooch set idle <seconds>      power off after N seconds idle (0 = never)
   mooch set clients <ip,ip,...> addresses allowed to reach the API
   mooch logs                    follow the controller log
-  mooch gui                     open the graphical panel
+  mooch restart                 restart the LLM and controller (needs sudo)
+  mooch uninstall               remove MOOCH from this PC (needs sudo)
   mooch help
 
 Choosing a model needs no root. It downloads on first start and the AI restarts
@@ -122,7 +123,17 @@ case "${1:-help}" in
         esac
         ;;
     logs)  journalctl --user -M llm@ -u llm-controller -f ;;
-    gui)   exec mooch-panel ;;
+    restart)
+        exec sudo /usr/local/bin/mooch-admin restart
+        ;;
+    uninstall)
+        printf 'Remove MOOCH, the "llm" account and the downloaded models? [y/N] '
+        read -r a || a=""
+        case "$a" in
+            y|Y|yes|YES) exec sudo /usr/local/bin/mooch-admin uninstall ;;
+            *) echo "cancelled."; exit 0 ;;
+        esac
+        ;;
     help|-h|--help|"") usage ;;
     *) die "unknown command: $1 (try: mooch help)" ;;
 esac

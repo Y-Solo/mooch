@@ -478,12 +478,13 @@ install_user_tools() {
         return 0
     fi
     log "Per-user tools for ${CALLER} (no root)"
-    run install -d -o "$CALLER" -g "$CALLER" "$home/.local/bin" "$home/.local/share/applications"
-    run install -m 0755 -o "$CALLER" -g "$CALLER" \
-        "$SELF/cli/mooch" "$SELF/gui/mooch-panel" "$home/.local/bin/"
-    run install -m 0644 -o "$CALLER" -g "$CALLER" \
-        "$SELF/gui/mooch.desktop" "$home/.local/share/applications/"
-    ok "mooch, mooch-panel -> ${home}/.local/bin"
+    run install -d -o "$CALLER" -g "$CALLER" "$home/.local/bin"
+    run install -m 0755 -o "$CALLER" -g "$CALLER" "$SELF/cli/mooch" "$home/.local/bin/"
+    # An older version shipped a GUI desktop entry: remove it if present.
+    if [ -e "$home/.local/share/applications/mooch.desktop" ]; then
+        run rm -f "$home/.local/share/applications/mooch.desktop"
+    fi
+    ok "mooch -> ${home}/.local/bin"
 }
 
 # --- read a few values from the shipped config (used for the prompt) ---------
@@ -593,14 +594,15 @@ ${C_GREEN}  |   All set. Your on-demand AI server is ready.               |${C_O
 ${C_GREEN}  +-------------------------------------------------------------+${C_OFF}
 
   ${C_CYAN}Try it:${C_OFF}
-    mooch pull <family>/<model>     pick a model - no root, downloads on first start
+    mooch pull <family>/<model>   pick a model - no root, downloads on first start
     mooch status                  see what is running
-    "MOOCH" in your apps menu     status, models, restart, uninstall
+    mooch config                  show settings;  mooch set idle <s>  to change them
+    mooch restart                 restart the LLM and controller
+    mooch uninstall               remove MOOCH from this PC
 
-  Settings  : mooch config   /   mooch set idle <seconds>    (no root, live)
   Logs      : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
   Config    : ${CFG_DIR}/mooch.env
-  Uninstall : sudo ${SELF}/uninstall.sh   (or the GUI)
+  Uninstall : mooch uninstall   (or: sudo ${SELF}/uninstall.sh)
 
 EOF
     print_remote_prompt

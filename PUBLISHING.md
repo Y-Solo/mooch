@@ -7,6 +7,11 @@
 
 Repo: `github.com/Y-Solo/mooch` · License: **MIT** · Language: **English**.
 
+> **Historical planning note.** This captured the research and the decisions *before* the build.
+> One thing changed along the way: the desktop GUI (zenity / `.desktop`) was dropped — MOOCH is
+> **terminal-only**. Where this document says "zenity panel", "GUI uninstaller" or "pkexec",
+> read "the `mooch` CLI" and `sudo mooch-admin`.
+
 ---
 
 ## 0. TL;DR

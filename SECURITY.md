@@ -33,8 +33,8 @@ system bus. Installing needs `root` once; day-to-day use (choosing/downloading m
   linger, copy two Quadlet files, create one shared directory, install one polkit rule and one
   helper. Nothing in `/usr` except the helper; nothing in `/etc` except the polkit rule.
 - **Daily use**: none. `mooch` writes a group-writable file; the LLM restarts itself.
-- **Uninstall / restart** (GUI): `pkexec` asks for an administrator password (polkit's stock
-  policy) — there is no custom passwordless rule.
+- **Uninstall / restart**: from a terminal — `mooch uninstall` / `mooch restart` (they call
+  `sudo mooch-admin ...`), or plainly `sudo ./uninstall.sh`. No custom passwordless rule.
 
 ## Supply chain
 

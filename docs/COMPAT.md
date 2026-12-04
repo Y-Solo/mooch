@@ -30,7 +30,7 @@ The installer **detects** these and prints the exact command for your distro if 
 | Rolling | Arch, openSUSE Tumbleweed, Fedora | recent podman provided |
 | LTS | Debian/Ubuntu LTS, RHEL | ✅, but **podman ≥ 4.4** may need backports/upgrade |
 
-Immutable systems: if `podman` is present, nothing else needs layering — the CLI/GUI go to
+Immutable systems: if `podman` is present, nothing else needs layering — the CLI goes to
 `~/.local` and the only root-owned file is the privileged helper in `/usr/local`.
 
 ## Update-robustness
