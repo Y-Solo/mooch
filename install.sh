@@ -38,6 +38,7 @@ POLKIT_RULE_NAME="50-mooch.rules"
 POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
 
 ENGINE="strata"             # which engine the LLM session runs (engines/<name>.conf)
+ENGINE_ARG_SET=0            # 1 when --engine was passed (then the engine is not asked)
 ENGINE_REF=""               # the engine's resolved, PINNED image (set in build_images)
 STRATA_VER="0.2.20"
 STRATA_IMAGE=""             # explicit image override (--strata-image)
@@ -94,8 +95,9 @@ intro() {
   It writes nothing to /usr except one helper, and to /etc only two small files:
   one polkit rule and one Wake-on-LAN link. Uninstall puts everything back.
 
-  Along the way it will ask you one question: after how long of inactivity
-  the PC should power itself off.
+  Along the way it will ask you two things: which engine the AI runs (strata,
+  polystrata or llama.cpp), and after how long of inactivity the PC should power
+  itself off. Both can be changed later, without root.
 TXT
     printf '\n'
 }
@@ -134,8 +136,9 @@ Options:
   --dry-run              Detect everything and print the setup prompt, change nothing
   -h, --help             This help
 
-The installer asks one question: after how long of inactivity the PC should power
-itself off. You can change it any time later with:  mooch set idle <seconds>
+The installer asks two questions: which engine the AI runs, and after how long of
+inactivity the PC should power itself off. Pass --engine to skip the first. Both
+can be changed later, without root:  mooch set engine <name> / mooch set idle <s>
 
 Examples:
   sudo ./install.sh
@@ -147,8 +150,8 @@ EOF
 parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
-            --engine) ENGINE="${2:-}"; shift 2 ;;
-            --engine=*) ENGINE="${1#*=}"; shift ;;
+            --engine) ENGINE="${2:-}"; ENGINE_ARG_SET=1; shift 2 ;;
+            --engine=*) ENGINE="${1#*=}"; ENGINE_ARG_SET=1; shift ;;
             --strata-image) STRATA_IMAGE="${2:-}"; shift 2 ;;
             --strata-image=*) STRATA_IMAGE="${1#*=}"; shift ;;
             --poweroff-backend) POWEROFF_BACKEND="${2:-}"; shift 2 ;;
@@ -216,6 +219,49 @@ engine_conf()    { echo "$SELF/engines/$ENGINE.conf"; }
 engine_get()     { sed -n "s/^$1=//p" "$(engine_conf)" 2>/dev/null | head -1; }
 engine_require() {
     [ -r "$(engine_conf)" ] || die "unknown engine: $ENGINE (no engines/$ENGINE.conf). Shipped: $(ls "$SELF/engines" 2>/dev/null | sed -n 's/\.conf$//p' | tr '\n' ' ')"
+}
+
+# --- the engine question -----------------------------------------------------
+# Which engine the always-on session runs is a real choice with trade-offs, so it
+# is ASKED at install time rather than left to a flag - the same rule as the idle
+# delay: the person installing is the one who can answer it. --engine still
+# overrides it for unattended installs, and the answer can be changed later with
+# 'mooch set engine <name>' (no root). Each engine describes itself, so the menu
+# is built from engines/*.conf - adding an engine adds its line here, no code.
+ask_engine() {
+    [ "$DRY_RUN" = 1 ] && return 0
+    [ "$ENGINE_ARG_SET" = 1 ] && { ok "engine (from --engine): ${ENGINE}"; return 0; }
+    local names n ordered="" i=0 ans title gist j m
+    names="$(ls "$SELF"/engines/*.conf 2>/dev/null | sed -n 's#.*/##; s#\.conf$##p' | tr '\n' ' ' || true)"
+    [ -n "${names// /}" ] || return 0
+    # Show the current default first, so "press Enter" picks the recommended one.
+    for n in $names; do [ "$n" = "$ENGINE" ] && ordered="$ordered $n"; done
+    for n in $names; do [ "$n" = "$ENGINE" ] || ordered="$ordered $n"; done
+    names="${ordered# }"
+    if [ -c /dev/tty ] && ( : < /dev/tty ) 2>/dev/null; then
+        printf '\n  %sWhich engine should the always-on session run?%s\n' "$C_CYAN" "$C_OFF" > /dev/tty
+        for n in $names; do
+            i=$((i+1))
+            gist="$(sed -n 's/^GIST=//p' "$SELF/engines/$n.conf" 2>/dev/null | head -1 || true)"
+            [ -n "$gist" ] || gist="$(sed -n 's/^TITLE=//p' "$SELF/engines/$n.conf" 2>/dev/null | head -1 || true)"
+            printf '    %s%d)%s %-11s %s\n' "$C_CYAN" "$i" "$C_OFF" "$n" "$gist" > /dev/tty
+        done
+        printf '  choice [number or name; Enter = %s] ' "$ENGINE" > /dev/tty
+        read -r ans < /dev/tty || ans=""
+        ans="${ans:-$ENGINE}"
+        case "$ans" in
+            *[!0-9]*) : ;;                     # a name (or empty, already defaulted)
+            *) j=0; for m in $names; do j=$((j+1)); [ "$j" = "$ans" ] && ans="$m"; done ;;
+        esac
+        if [ -r "$SELF/engines/$ans.conf" ]; then
+            ENGINE="$ans"
+        else
+            warn "unknown engine '$ans' - keeping '${ENGINE}'"
+        fi
+    else
+        warn "no terminal to ask on - keeping engine '${ENGINE}' (change later: mooch set engine <name>)"
+    fi
+    ok "engine -> ${ENGINE}  (change later: mooch set engine <name>)"
 }
 
 # --- GPU detection -> the engine's image flavor ------------------------------
@@ -474,7 +520,7 @@ ask_settings() {
     fi
     default="${current:-60}"
     if [ -c /dev/tty ] && ( : < /dev/tty ) 2>/dev/null; then
-        printf '\n  %sOne question:%s after how many seconds of inactivity (nobody\n' "$C_CYAN" "$C_OFF" > /dev/tty
+        printf '\n  %sOne more question:%s after how many seconds of inactivity (nobody\n' "$C_CYAN" "$C_OFF" > /dev/tty
         printf '  logged in) should the gaming PC power itself off?  [%s; 0 = never] ' "$default" > /dev/tty
         read -r ans < /dev/tty || ans=""
     else
@@ -641,6 +687,7 @@ main() {
     log "MOOCH ${VERSION}"
     detect_distro
     check_prereqs
+    ask_engine
     engine_require
     detect_gpu
     _eref="$(resolve_engine_image)"

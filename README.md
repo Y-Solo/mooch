@@ -212,10 +212,11 @@ The model runs in a container, and MOOCH does not care which engine is inside it
 An engine is a **file**: `engines/<name>.conf`. It says where the image comes from and how to start
 it — nothing about engines is coded into MOOCH, so adding one (Ollama, say) is dropping a file.
 
-Pick the one the always-on session runs at install time, and see or change the preference later:
+The installer **asks** which engine the always-on session should run, and you can see or change the
+preference later:
 
 ```bash
-sudo ./install.sh --engine polystrata     # default: strata
+sudo ./install.sh --engine polystrata     # answer it up front instead (unattended installs); default: strata
 mooch engines                             # what is installed, and what each one is
 mooch set engine llamacpp                 # the preference (apply it with: mooch restart)
 ```
