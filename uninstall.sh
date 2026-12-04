@@ -83,5 +83,7 @@ systemctl reset-failed 2>/dev/null || true
 
 echo
 echo "[uninstall] DONE. Check (should be empty):  id $LLM_USER"
-echo "Removed: the polkit rule, the Wake-on-LAN link, /usr/local/{bin,lib}/mooch*, $SHARED_DIR,"
-echo "         and the per-user tools."
+echo "Removed: the polkit rule, the Wake-on-LAN link, /usr/local/{bin,lib}/mooch*, $SHARED_DIR"
+echo "         (models, engine descriptors, the shared gguf folder) and the per-user tools."
+echo "Note: images you pulled yourself for 'mooch try' live in YOUR podman storage; the"
+echo "      uninstaller leaves your own storage alone (podman images / podman rmi)."

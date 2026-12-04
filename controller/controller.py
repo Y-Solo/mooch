@@ -53,8 +53,9 @@ HUMAN_CLEAR_POLLS = 2
 # Never buffer more than this from a client: an oversized body would otherwise
 # exhaust our memory. Chat payloads are a few hundred KB at most.
 MAX_BODY = 32 * 1024 * 1024
-# Model names land in models.conf, which a shell reads: restrict the charset.
-NAME_RE  = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
+# Model references land in models.conf, which a shell reads: restrict the
+# charset (a reference may be "family/size" or a Hugging Face "repo:quant").
+NAME_RE  = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+/:-]{0,127}$")
 
 # Headers we never copy back (we reply with chunked encoding ourselves).
 DROP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -166,7 +167,8 @@ def write_models_conf(family, model):
     cfg.setdefault("CONTEXT", "256k")
     cfg.setdefault("KV", "q4_0")
     cfg.setdefault("VISION", "off")
-    lines = ["# Managed by mooch — change with: mooch pull <family>/<model>", ""]
+    lines = ["# Managed by mooch — change with: mooch pull <model>", "",
+             "REF=%s/%s" % (family, model)]
     for key in ("FAMILY", "MODEL", "CONTEXT", "KV", "VISION"):
         lines.append("%s=%s" % (key, cfg.get(key, "")))
     _write_atomic(MODELS_CONF, "\n".join(lines) + "\n")
@@ -332,6 +334,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg = read_models_conf()
         self._json(200, {
             "object": "list",
+            "engine": setting("ENGINE", "strata"),
             "active": {"family": cfg.get("FAMILY", ""), "model": cfg.get("MODEL", "")},
             "known": read_known(),
             "state": llm_state(),

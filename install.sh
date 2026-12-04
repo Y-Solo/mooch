@@ -37,8 +37,12 @@ CALLER="${SUDO_USER:-}"
 POLKIT_RULE_NAME="50-mooch.rules"
 POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
 
+ENGINE="strata"             # which engine the LLM session runs (engines/<name>.conf)
+ENGINE_REF=""               # the engine's resolved, PINNED image (set in build_images)
 STRATA_VER="0.2.20"
-STRATA_IMAGE=""             # chosen from the detected GPU unless --strata-image
+STRATA_IMAGE=""             # explicit image override (--strata-image)
+GPU_FLAVOR_KEY="FLAVOR_DEFAULT"
+CUDA_ARCH="89"
 POWEROFF_BACKEND="auto"     # auto | polkit | none
 IDLE_TIMEOUT_ARG=""         # seconds idle before power-off (empty = keep default / ask)
 DRY_RUN=0
@@ -123,7 +127,9 @@ MOOCH installer (must run as root).
 Usage: sudo ./install.sh [options]
 
 Options:
-  --strata-image TAG     Force the Strata image tag (default: auto from GPU)
+  --engine NAME          Which engine the LLM session runs: a file engines/NAME.conf
+                         (shipped: strata, polystrata, llamacpp). Default: strata
+  --strata-image TAG     Override the resolved engine image (default: from the GPU)
   --poweroff-backend B   auto (default) | polkit | none
   --dry-run              Detect everything and print the setup prompt, change nothing
   -h, --help             This help
@@ -141,6 +147,8 @@ EOF
 parse_args() {
     while [ $# -gt 0 ]; do
         case "$1" in
+            --engine) ENGINE="${2:-}"; shift 2 ;;
+            --engine=*) ENGINE="${1#*=}"; shift ;;
             --strata-image) STRATA_IMAGE="${2:-}"; shift 2 ;;
             --strata-image=*) STRATA_IMAGE="${1#*=}"; shift ;;
             --poweroff-backend) POWEROFF_BACKEND="${2:-}"; shift 2 ;;
@@ -203,20 +211,26 @@ check_prereqs() {
     fi
 }
 
-# --- GPU detection -> choose the Strata image flavor -------------------------
+# --- engine descriptor: engines/<name>.conf ----------------------------------
+engine_conf()    { echo "$SELF/engines/$ENGINE.conf"; }
+engine_get()     { sed -n "s/^$1=//p" "$(engine_conf)" 2>/dev/null | head -1; }
+engine_require() {
+    [ -r "$(engine_conf)" ] || die "unknown engine: $ENGINE (no engines/$ENGINE.conf). Shipped: $(ls "$SELF/engines" 2>/dev/null | sed -n 's/\.conf$//p' | tr '\n' ' ')"
+}
+
+# --- GPU detection -> the engine's image flavor ------------------------------
 detect_gpu() {
     log "Detecting GPU"
-    local drv
+    local drv gfx drv_major
+    GPU_FLAVOR_KEY="FLAVOR_DEFAULT"
+    CUDA_ARCH="89"
     if have nvidia-smi && nvidia-smi -L >/dev/null 2>&1; then
         drv="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ' || true)"
         drv_major="${drv%%.*}"
-        if [ "${drv_major:-0}" -ge 580 ]; then
-            STRATA_IMAGE="${STRATA_IMAGE:-ghcr.io/niko1221/strata:${STRATA_VER}-cuda13}"
-            ok "NVIDIA driver ${drv} -> ${STRATA_IMAGE}"
-        else
-            STRATA_IMAGE="${STRATA_IMAGE:-ghcr.io/niko1221/strata:${STRATA_VER}-cuda12}"
-            ok "NVIDIA driver ${drv} -> ${STRATA_IMAGE}"
-        fi
+        if [ "${drv_major:-0}" -ge 580 ]; then GPU_FLAVOR_KEY="FLAVOR_NVIDIA_580"; else GPU_FLAVOR_KEY="FLAVOR_NVIDIA"; fi
+        CUDA_ARCH="$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d ' .' || true)"
+        CUDA_ARCH="${CUDA_ARCH:-89}"
+        ok "NVIDIA driver ${drv} (compute capability ${CUDA_ARCH})"
         # NVIDIA Container Toolkit + CDI
         if [ -e /var/run/cdi/nvidia.yaml ] || [ -e /etc/cdi/nvidia.yaml ]; then
             ok "NVIDIA CDI present"
@@ -228,12 +242,34 @@ detect_gpu() {
             warn "Hint: $(pkg_hint nvidia-container-toolkit)"
         fi
     elif have rocminfo 2>/dev/null; then
-        STRATA_IMAGE="${STRATA_IMAGE:-ghcr.io/niko1221/strata:${STRATA_VER}-rocm-gfx110x}"
-        warn "AMD GPU detected -> defaulting to ${STRATA_IMAGE} (adjust with --strata-image for gfx120x/gfx1151)."
+        gfx="$(rocminfo 2>/dev/null | grep -oE 'gfx[0-9]+' | head -1 || true)"
+        case "$gfx" in
+            gfx120*) GPU_FLAVOR_KEY="FLAVOR_AMD_RDNA4" ;;
+            gfx115*) GPU_FLAVOR_KEY="FLAVOR_AMD_STRIX" ;;
+            gfx11*)  GPU_FLAVOR_KEY="FLAVOR_AMD_RDNA3" ;;
+            *)       GPU_FLAVOR_KEY="FLAVOR_AMD" ;;
+        esac
+        ok "AMD GPU detected (${gfx:-unknown})"
+    elif ls /dev/dri >/dev/null 2>&1; then
+        GPU_FLAVOR_KEY="FLAVOR_INTEL"
+        warn "Intel or unknown GPU detected -> flavor FLAVOR_INTEL."
     else
-        STRATA_IMAGE="${STRATA_IMAGE:-ghcr.io/niko1221/strata:${STRATA_VER}-cuda13}"
-        warn "No supported GPU detected. Defaulting to ${STRATA_IMAGE}; override with --strata-image."
+        warn "No supported GPU detected; the engine's default flavor will be used."
     fi
+}
+
+# The engine's resolved, PINNED image ref for this GPU ("" when it must be built).
+resolve_engine_image() {
+    local img flavor digest
+    if [ -n "$STRATA_IMAGE" ]; then printf '%s' "$STRATA_IMAGE"; return 0; fi
+    img="$(engine_get IMAGE)"
+    [ -n "$img" ] || return 0
+    flavor="$(engine_get "$GPU_FLAVOR_KEY")"; flavor="${flavor:-$(engine_get FLAVOR_DEFAULT)}"
+    digest="$(engine_get "DIGEST_$flavor")"
+    img="${img//\{flavor\}/$flavor}"
+    img="${img//\{digest\}/$digest}"
+    img="${img%@}"
+    printf '%s' "$img"
 }
 
 # --- network detection (real IP + MAC for the remote prompt / WoL) -----------
@@ -322,18 +358,55 @@ deploy_files() {
         "$SELF/controller/Containerfile" "$SELF/controller/controller.py" "$build_dir/controller/"
     run install -m 0644 -o "$LLM_USER" -g "$LLM_USER" \
         "$SELF/llm/Containerfile" "$SELF/llm/supervise.sh" "$build_dir/llm/"
-    ok "config -> $CFG_DIR/mooch.env, Quadlets -> $UNIT_DIR"
+    # The engine descriptors: one file per engine, read by the CLI (as the human)
+    # AND by the supervisor (as the llm account, through /ctrl). Adding an engine
+    # is dropping a file here - no code change.
+    run install -d -m 2775 -o "$LLM_USER" -g "$LLM_GROUP" "$SHARED_DIR/engines"
+    run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF"/engines/*.conf "$SHARED_DIR/engines/"
+    # A shared folder for GGUF files: any engine whose descriptor declares
+    # SHARED_GGUF points at it, so one .gguf can serve several engines.
+    if grep -qs '^SHARED_GGUF=' "$SELF"/engines/*.conf; then
+        run install -d -m 2775 -o "$LLM_USER" -g "$LLM_GROUP" "$DATA_DIR/gguf"
+    fi
+    ok "config -> $CFG_DIR/mooch.env, Quadlets -> $UNIT_DIR, engines -> $SHARED_DIR/engines"
 }
 
 build_images() {
-    log "Building the two images (Strata image: ${STRATA_IMAGE})"
+    log "Building the images (engine: ${ENGINE})"
     local build_dir="$CFG_DIR/build"
     spin "building the controller image" \
         as_llm podman build -t localhost/llm-controller:latest "$build_dir/controller"
-    spin "building the LLM image (Strata — a few hundred MB, cached next time)" \
-        as_llm podman build --build-arg "STRATA_IMAGE=${STRATA_IMAGE}" \
-            -t localhost/llm-strata:latest "$build_dir/llm"
-    ok "both images are ready"
+
+    ENGINE_REF="$(resolve_engine_image)"
+    if [ -z "$ENGINE_REF" ]; then
+        # No prebuilt image: build the engine from its PINNED source, then wrap it.
+        local url ref df src bargs
+        url="$(engine_get BUILD_URL)"; ref="$(engine_get BUILD_REF)"
+        df="$(engine_get BUILD_DOCKERFILE)"; df="${df:-Dockerfile}"
+        [ -n "$url" ] || die "engine '$ENGINE' has neither IMAGE nor BUILD_URL in its descriptor"
+        src="$build_dir/engine-src"
+        run install -d -o "$LLM_USER" -g "$LLM_USER" "$build_dir"
+        if [ ! -d "$src/.git" ]; then
+            spin "fetching $url (${ref:-default branch})" \
+                as_llm git clone --depth 1 ${ref:+--branch "$ref"} "$url" "$src"
+        fi
+        bargs="$(engine_get BUILD_ARGS)"
+        bargs="${bargs//\{cuda_arch\}/$CUDA_ARCH}"
+        spin "building the '$ENGINE' engine image (it compiles the engine: this takes a while)" \
+            as_llm podman build -f "$src/$df" ${bargs:+--build-arg "$bargs"} \
+                -t "localhost/engine-$ENGINE:latest" "$src"
+        ENGINE_REF="localhost/engine-$ENGINE:latest"
+    else
+        case "$ENGINE_REF" in
+            *@sha256:*) : ;;                                        # digest-pinned: best
+            *:latest)   die "engine '$ENGINE' pins a moving tag ($ENGINE_REF); fix its descriptor" ;;
+        esac
+    fi
+
+    spin "building the LLM image ($ENGINE)" \
+        as_llm podman build --build-arg "ENGINE_IMAGE=${ENGINE_REF}" \
+            -t localhost/llm:latest "$build_dir/llm"
+    ok "images ready (engine image: ${ENGINE_REF})"
 }
 
 install_polkit_rule() {
@@ -436,6 +509,10 @@ ensure_share() {
         apply_setting IDLE_TIMEOUT "$IDLE_TIMEOUT_ARG"
         ok "idle timeout set to ${IDLE_TIMEOUT_ARG}s"
     fi
+    if [ "$DRY_RUN" = 0 ]; then
+        apply_setting ENGINE "$ENGINE"
+        ok "engine -> ${ENGINE}"
+    fi
     ok "$SHARED_DIR (group ${LLM_GROUP}${CALLER:+, ${CALLER} added})"
 }
 
@@ -462,20 +539,13 @@ install_user_tools() {
     run install -d -o "$CALLER" -g "$CALLER" "$home/.local/bin"
     run install -m 0755 -o "$CALLER" -g "$CALLER" "$SELF/cli/mooch" "$home/.local/bin/"
     ok "mooch -> ${home}/.local/bin"
-    # The 'try' Quadlet: an on-demand Strata in the user's session (mooch try).
-    # The image tag depends on the GPU, so it is substituted here.
+    # 'mooch try' generates its own Quadlet from the engine descriptor at run
+    # time (any engine), so the installer only prepares the directories and
+    # clears a unit left by an older version.
     run install -d -o "$CALLER" -g "$CALLER" \
         "$home/.config/containers/systemd" "$home/.config/mooch"
-    if [ "$DRY_RUN" = 1 ]; then
-        printf '    [dry-run] %s/.config/containers/systemd/mooch-try.container (Image=%s)\n' \
-            "$home" "$STRATA_IMAGE"
-    else
-        sed "s|@STRATA_IMAGE@|${STRATA_IMAGE}|g" "$SELF/quadlet/mooch-try.container" \
-            > "$home/.config/containers/systemd/mooch-try.container"
-        chown "$CALLER:$CALLER" "$home/.config/containers/systemd/mooch-try.container"
-        chmod 0644 "$home/.config/containers/systemd/mooch-try.container"
-    fi
-    ok "mooch-try -> ${home}/.config/containers/systemd (start with: mooch try)"
+    run rm -f "$home/.config/containers/systemd/mooch-try.container"
+    ok "per-user dirs ready (mooch try writes its own unit)"
     # 'mooch logs' reads the llm account's journal: grant read access without root.
     if ! id -nG "$CALLER" 2>/dev/null | tr ' ' '\n' | grep -qx systemd-journal; then
         run usermod -aG systemd-journal "$CALLER" \
@@ -564,7 +634,10 @@ main() {
     log "MOOCH ${VERSION}"
     detect_distro
     check_prereqs
+    engine_require
     detect_gpu
+    _eref="$(resolve_engine_image)"
+    ok "engine: ${ENGINE}  image: ${_eref:-built from $(engine_get BUILD_URL)}"
     detect_network
     read_config
     setup_wol "$PC_MAC"
@@ -592,8 +665,10 @@ ${C_GREEN}  |   All set. Your on-demand AI server is ready.               |${C_O
 ${C_GREEN}  +-------------------------------------------------------------+${C_OFF}
 
   ${C_CYAN}Try it:${C_OFF}
-    mooch pull <family>/<model>   pick a model - no root, downloads on first start
-    mooch try [<family>/<model>]  run the same model in YOUR session, on the GPU
+    mooch engines                 which engines are installed (strata, polystrata, llamacpp)
+    mooch pull <model>            pick a model - no root, downloads on first start
+    mooch try [<model>]           run it in YOUR session, on the GPU
+    mooch try --engine <name> ...  compare another engine (--env for any setting)
     mooch status                  see what is running
     mooch ls                      what is stored on disk, and how much it weighs
     mooch rm <name>               delete a stored model (no root)

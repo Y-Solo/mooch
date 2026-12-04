@@ -46,12 +46,13 @@ sec "2. Deployed files"
 for f in "$UNIT_DIR/llm.container" "$UNIT_DIR/llm-controller.container" "$CFG" "$ADMIN"; do
     [ -f "$f" ] && ok "$f" || ko "$f MISSING"
 done
-if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
-    H="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
-    [ -f "$H/.config/containers/systemd/mooch-try.container" ] \
-        && ok "$H/.config/containers/systemd/mooch-try.container (mooch try)" \
-        || inf "mooch-try unit absent (mooch try unavailable)"
+inf "engine: $(sed -n 's/^ENGINE=//p' "$SHARED/settings.conf" 2>/dev/null | head -1 || echo strata)"
+if ls "$SHARED"/engines/*.conf >/dev/null 2>&1; then
+    ok "engines: $(ls "$SHARED"/engines/*.conf 2>/dev/null | sed -n 's|.*/||;s|\.conf$||p' | tr '\n' ' ')"
+else
+    ko "no engine descriptors in $SHARED/engines"
 fi
+[ -d "$SHARED/data/gguf" ] && inf "shared gguf folder: $SHARED/data/gguf"
 # Optional: absent when --poweroff-backend=none, or when polkit is not installed.
 [ -f "$POLKIT" ] && ok "$POLKIT" || inf "$POLKIT absent (idle power-off disabled)"
 [ -d "$SHARED" ] && ok "$SHARED ($(stat -c '%A %U:%G' "$SHARED"))" || ko "$SHARED MISSING"
@@ -65,7 +66,7 @@ if [ -d "$SHARED/data" ]; then
 fi
 
 sec "3. Podman images"
-as_llm podman images --format '  {{.Repository}}:{{.Tag}}  ({{.Size}})' 2>/dev/null | grep -Ei 'llm|strata' || ko "no images"
+as_llm podman images --format '  {{.Repository}}:{{.Tag}}  ({{.Size}})' 2>/dev/null | grep -Ei 'llm|strata|llama|engine-' || ko "no images"
 
 sec "4. systemd units (user $LLM_USER)"
 u list-units 'llm*' --all --no-pager 2>/dev/null | sed 's/^/  /'

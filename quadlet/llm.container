@@ -11,7 +11,7 @@ Wants=network-online.target llm-controller.service
 
 [Container]
 ContainerName=llm
-Image=localhost/llm-strata:latest
+Image=localhost/llm:latest
 EnvironmentFile=/home/llm/.config/mooch/mooch.env
 
 # NVIDIA GPU via CDI
@@ -26,10 +26,12 @@ PublishPort=127.0.0.1:8080:8080
 Volume=/var/lib/mooch/data:/data
 Volume=/var/lib/mooch:/ctrl:ro
 
-# shm + memlock (required by Strata)
+# shm + memlock (required by the engines)
 # --umask=0002 keeps everything the engine writes group-writable, so the store
 # stays manageable without root.
-PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1 --umask=0002
+# --init gives the container a tiny PID 1 (signal forwarding + zombie reaping),
+# so the supervisor works on any engine image, tini or not.
+PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1 --umask=0002 --init
 
 # --- Hardening ---
 # SELinux separation is off for the two MOOCH containers because /var/lib/mooch

@@ -1,13 +1,19 @@
-# LLM image = a Strata image + a small supervisor (shell) as PID 1.
+# The LLM image = an ENGINE image + MOOCH's supervisor as the entrypoint.
 #
-# The Strata tag is pinned to an exact version (never :latest) and chosen by
-# install.sh from the detected GPU. Build with:
-#   podman build --build-arg STRATA_IMAGE=<tag> -t localhost/llm-strata:latest .
-ARG STRATA_IMAGE=ghcr.io/niko1221/strata:0.2.20-cuda13
-FROM ${STRATA_IMAGE}
+# Which engine is decided at install time, by the descriptor in engines/<name>.conf:
+# install.sh passes its resolved, PINNED image ref here. MOOCH adds no engine of
+# its own - it only wraps the upstream image with the supervisor that talks to the
+# shared control directory.
+#
+# Build with:
+#   podman build --build-arg ENGINE_IMAGE=<pinned-ref> -t localhost/llm:latest .
+#
+# --init (see quadlet/llm.container) reaps zombies and forwards signals, so this
+# works on any engine image, tini or not.
+ARG ENGINE_IMAGE
+FROM ${ENGINE_IMAGE}
 
 COPY supervise.sh /opt/llm/supervise.sh
 RUN chmod 0755 /opt/llm/supervise.sh
 
-# tini stays PID 1 (zombie reaping + signal forwarding), then our supervisor runs.
-ENTRYPOINT ["/usr/bin/tini", "--", "/bin/sh", "/opt/llm/supervise.sh"]
+ENTRYPOINT ["/opt/llm/supervise.sh"]
