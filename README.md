@@ -304,22 +304,30 @@ plain file, with no root, and it applies in seconds:
 ```bash
 mooch args                                        # what the engine receives, plus your extras
 mooch arg KV=k8v4                                 # one setting, under the engine's own name
-mooch arg 'STRATA_SET=--kv-resident 32768 --basinkv'
+mooch arg 'STRATA_SET=kv-resident=32768 basinkv=1'
 mooch arg -KV                                     # remove one
 ```
 
 The names are the engine's, so the file is engine-specific: `STRATA_SET` (the catch-all,
-space-separated `KEY=VALUE`, exactly as `strata launch --set` takes them), `KV`, `DRAFTING`,
-`DRAFT_VOCAB` and `PARALLEL` for Strata and PolyStrata; `LLAMA_ARG_*` for llama.cpp. The engine
-restarts a few seconds after the file changes, and `mooch try` uses the same settings — so what you
-measure in your session is what the background session will run.
+space-separated `KEY=VALUE`, exactly as `strata launch --set` takes them — lowercase names are engine
+flags, `ALL_CAPS` names are environment variables), `KV`, `DRAFTING`, `DRAFT_VOCAB` and `PARALLEL` for
+Strata and PolyStrata; `LLAMA_ARG_*` for llama.cpp. Your lines win over the descriptor's tuning, the
+model itself still comes from `mooch pull`, the engine restarts a few seconds after the file changes,
+and `mooch try` uses the same settings — so what you measure in your session is what the background
+session will run.
+
+Two traps worth knowing, both in `STRATA_SET`: a key you **remove** stays in the engine's saved preset
+in the data volume, so delete-and-reload is not enough — switch it **off** instead
+(`mooch arg STRATA_SET=basinkv=off`); and booleans are `1`, never `on`/`true`/`yes`, which become a bare
+flag and swallow the option that follows.
 
 A worked example, PolyStrata on a 12 GB card: keep the context streamed and give the rest of the
 VRAM to the expert cache.
 
 ```bash
 mooch arg KV=k8v4
-mooch arg 'STRATA_SET=--kv-resident 32768 --vram-reserve-mib 512'
+mooch arg DRAFTING=dflash2
+mooch arg 'STRATA_SET=kv-resident=32768 vram-reserve-mib=512 draft-conf=0.8 spec=4'
 ```
 
 ## Requirements

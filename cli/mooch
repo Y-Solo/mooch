@@ -312,7 +312,7 @@ cmd_args() {
         grep -vE '^[[:space:]]*(#|$)' "$f" | sed 's/^/  /'
     else
         echo "no extra settings yet ($f)."
-        echo "Example:  mooch arg STRATA_SET=--kv-resident 32768 --basinkv"
+        echo "Example:  mooch arg 'STRATA_SET=kv-resident=32768 basinkv=1'"
     fi
     echo
     echo "They apply at the next engine start (a few seconds), no root needed."

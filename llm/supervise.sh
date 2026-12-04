@@ -25,6 +25,7 @@ USER_ENV="$CTRL/engine.env"     # extra engine settings, written by the human
 STORE_IN=/data
 
 REF= FAMILY= MODEL= CONTEXT= KV= VISION=
+USER_KEYS=""                    # the keys engine.env sets (they win over the descriptor)
 
 read_conf() {   # the model + tuning, from the shared models.conf
     [ -r "$CONF" ] || return 0
@@ -56,10 +57,23 @@ render() {  # fill {placeholders} - sed, so it works on any /bin/sh
 conf_snapshot() { { cat "$CONF" 2>/dev/null; cat "$USER_ENV" 2>/dev/null; } || true; }
 held() { [ -e "$HOLD_STOP" ] || [ -e "$HOLD_TRY" ]; }
 
+# True when engine.env sets this key: the human's choice wins over the descriptor.
+user_sets() { case " ${USER_KEYS:-} " in *" $1 "*) return 0 ;; esac; return 1; }
+
+# True for the keys the descriptor uses for the MODEL. That comes from models.conf
+# ('mooch pull'), so engine.env must not shadow it - the two would disagree.
+is_model_key() {
+    local pair
+    for pair in $(desc "$ENGINE" MODEL_ENV) $(desc "$ENGINE" MODEL_ENV_LOCAL); do
+        case "$pair" in "$1"=*) return 0 ;; esac
+    done
+    return 1
+}
+
 # Extra engine settings (see: mooch arg). They are exported VERBATIM: a value may
 # hold spaces - STRATA_SET="--kv-resident 32768 --basinkv" - which the word-split
-# ENVV string below could not carry. Keys are checked, and the handful of names
-# that would break the engine's own environment are refused.
+# ENVV string below could not carry. Keys are checked, the handful of names that
+# would break the engine's own environment are refused, and so are the model keys.
 read_user_env() {
     [ -r "$USER_ENV" ] || return 0
     local line k v
@@ -69,7 +83,12 @@ read_user_env() {
         case "$k" in [A-Za-z_]*) ;; *) continue ;; esac
         case "$k" in *[!A-Za-z0-9_]*) continue ;; esac
         case "$k" in PATH|HOME|PWD|IFS|ENV|SHELL|USER|LOGNAME|LD_*) continue ;; esac
+        if is_model_key "$k"; then
+            echo "[supervise] engine.env: '$k' names the model - set that with 'mooch pull', ignoring"
+            continue
+        fi
         export "$k=$v"
+        USER_KEYS="$USER_KEYS $k"
     done < "$USER_ENV"
 }
 
@@ -83,12 +102,22 @@ WORKDIR="$(desc "$ENGINE" WORKDIR)"
 CHILD=""
 
 build_env() {
-    local k v modelkey=MODEL_ENV
+    local k v modelkey=MODEL_ENV pair out
     [ -n "${FNAME:-}" ] && modelkey=MODEL_ENV_LOCAL     # a fetched local .gguf
     ENVV=""
     for k in $modelkey TUNING_ENV DEFAULT_ENV ENV_STORE; do
         v="$(render "$(desc "$ENGINE" "$k")")"
-        [ -n "$v" ] && ENVV="$ENVV $v"
+        [ -n "$v" ] || continue
+        # Drop every pair engine.env also sets: 'env' gives the descriptor the last
+        # word otherwise, and the human's choice is the one that must win.
+        out=""
+        for pair in $v; do
+            case "$pair" in
+                *=*) user_sets "${pair%%=*}" || out="$out $pair" ;;
+                *)   out="$out $pair" ;;
+            esac
+        done
+        ENVV="$ENVV$out"
     done
     ENVV="$(printf '%s' "$ENVV" | tr -s ' ')"
 }
