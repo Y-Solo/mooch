@@ -51,7 +51,8 @@ render() {  # fill {placeholders} - sed, so it works on any /bin/sh
         -e "s|{ref}|${REF:-}|g" -e "s|{family}|${FAMILY:-}|g" -e "s|{model}|${MODEL:-}|g" \
         -e "s|{name}|${FNAME:-}|g" -e "s|{path}|${FPATH:-}|g" \
         -e "s|{context}|${CONTEXT:-}|g" -e "s|{kv}|${KV:-}|g" -e "s|{vision}|${VISION:-}|g" \
-        -e "s|{store}|$STORE_IN|g" -e "s|{gguf}|$(desc "$ENGINE" SHARED_GGUF)|g"
+        -e "s|{store}|$STORE_IN|g" -e "s|{gguf}|$(desc "$ENGINE" SHARED_GGUF)|g" \
+        -e "s|{engine_ref}|$(sed -n 's/^ref=//p' "$ENGINES/$ENGINE.built" 2>/dev/null | head -1)|g"
 }
 
 conf_snapshot() { { cat "$CONF" 2>/dev/null; cat "$USER_ENV" 2>/dev/null; } || true; }
@@ -96,7 +97,7 @@ read_user_env() {
 ENGINE=""
 if [ -r "$SETTINGS" ]; then ENGINE="$(sed -n 's/^ENGINE=//p' "$SETTINGS" | head -1)"; fi
 [ -n "$ENGINE" ] || ENGINE=llamacpp
-CMD="$(desc "$ENGINE" CMD)"
+CMD="$(render "$(desc "$ENGINE" CMD)")"
 WORKDIR="$(desc "$ENGINE" WORKDIR)"
 
 CHILD=""

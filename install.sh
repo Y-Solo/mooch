@@ -505,6 +505,19 @@ build_images() {
             as_llm podman build -f "$src/$df" "${bargs[@]+"${bargs[@]}"}" \
                 -t "localhost/engine-$ENGINE:latest" "$src"
         ENGINE_REF="localhost/engine-$ENGINE:latest"
+        # A second, tiny build on top: some images ship everything the ENGINE
+        # needs to serve but not what its own setup needs to install itself.
+        # PolyStrata is one - no python3, and its private Python has no usable
+        # pip - and the packages it wants are in the descriptor, so another
+        # engine with the same need is a line there, not another Dockerfile.
+        local pkgs; pkgs="$(engine_get BUILD_PACKAGES)"
+        if [ -n "$pkgs" ]; then
+            spin "adding to the '$ENGINE' image: $pkgs" \
+                as_llm podman build -f "$SELF/engines/extra-packages.Containerfile" \
+                    --build-arg "ENGINE_IMAGE=$ENGINE_REF" \
+                    --build-arg "BUILD_PACKAGES=$pkgs" \
+                    -t "localhost/engine-$ENGINE:latest" "$SELF/engines"
+        fi
         # Record what was built, group-readable: 'mooch engines' reads it to show
         # the installed version and to say when a newer release exists.
         rec="$(mktemp)"
