@@ -121,10 +121,12 @@ Needs a Linux machine with a recent podman and a compatible GPU. It has only bee
 machine:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
+d=$(mktemp -d) && curl -fsSL https://github.com/Y-Solo/mooch/releases/latest/download/mooch.tar.gz | tar xz -C "$d" && sudo "$d/mooch/install.sh"
 ```
 
-Or, if you prefer to read before you run (please do):
+That fetches the latest **release** — a sealed snapshot, not a branch, so what you get cannot change under you. You can check it before running it: see *Supply chain* in [SECURITY.md](SECURITY.md).
+
+Or take the slow road — read the code, then run it from the checkout:
 
 ```bash
 git clone https://github.com/Y-Solo/mooch
@@ -132,6 +134,8 @@ cd mooch
 less install.sh
 sudo ./install.sh
 ```
+
+If something looks wrong afterwards, `sudo ./diag.sh` (in the checkout) walks the whole installation and says, in plain words, what it found.
 
 The installer explains each step as it goes, checks your hardware, and — at the end — prints a
 small **prompt you can paste into the Hermes Agent you self-host on your always-on mini-PC**, so
@@ -202,6 +206,8 @@ mooch config                 # show the current settings
 mooch set idle 300           # power off after 5 minutes idle (default: 60)
 mooch set idle 0             # never power off automatically
 mooch set clients 192.168.1.20,127.0.0.1
+mooch status                 # is it up, and what the remote agent can ask for
+mooch logs                   # follow the controller log
 ```
 
 The installer asks for this delay during install; change it any time afterwards with

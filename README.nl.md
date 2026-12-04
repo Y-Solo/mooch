@@ -123,10 +123,12 @@ Je hebt een Linux-machine nodig met een recente podman en een geschikte GPU. Hij
 machine:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
+d=$(mktemp -d) && curl -fsSL https://github.com/Y-Solo/mooch/releases/latest/download/mooch.tar.gz | tar xz -C "$d" && sudo "$d/mooch/install.sh"
 ```
 
-Of, als je liever eerst leest voordat je uitvoert (doe dat alsjeblieft):
+Dat haalt de nieuwste **release** op — een verzegelde momentopname, geen branch, dus wat je krijgt kan niet onder je voeten veranderen. Je kunt het controleren vóór het uitvoeren: zie *Supply chain* in [SECURITY.md](SECURITY.md).
+
+Of neem de lange weg — lees de code en voer hem uit vanuit de checkout:
 
 ```bash
 git clone https://github.com/Y-Solo/mooch
@@ -134,6 +136,8 @@ cd mooch
 less install.sh
 sudo ./install.sh
 ```
+
+Als er daarna iets misgaat, loopt `sudo ./diag.sh` (in de checkout) de hele installatie na en zegt in duidelijke taal wat het vond.
 
 De installer legt elke stap onderweg uit, controleert je hardware en print aan het eind een kleine
 **prompt die je kunt plakken in de Hermes Agent die je zelf host op je altijd aanwezige mini-pc**,
@@ -207,6 +211,8 @@ mooch config                 # huidige instellingen tonen
 mooch set idle 300           # na 5 minuten inactiviteit uitschakelen (standaard: 60)
 mooch set idle 0             # nooit automatisch uitschakelen
 mooch set clients 192.168.1.20,127.0.0.1
+mooch status                 # draait het, en wat de externe agent mag vragen
+mooch logs                   # het controllerlog volgen
 ```
 
 De installer vraagt deze vertraging tijdens de installatie; wijzig hem later wanneer je wilt met

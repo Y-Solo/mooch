@@ -121,10 +121,12 @@ tylko na **Fedora Atomic „Bluefin"** — zobacz *Wymagania*, by poznać uczciw
 Na świeżej maszynie:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
+d=$(mktemp -d) && curl -fsSL https://github.com/Y-Solo/mooch/releases/latest/download/mooch.tar.gz | tar xz -C "$d" && sudo "$d/mooch/install.sh"
 ```
 
-Albo, jeśli wolisz najpierw przeczytać, zanim uruchomisz (proszę, zrób tak):
+To pobiera najnowsze **wydanie** — zapieczętowaną migawkę, nie gałąź, więc to, co dostajesz, nie zmieni się pod tobą. Możesz to sprawdzić przed uruchomieniem: zobacz *Łańcuch dostaw* w [SECURITY.md](SECURITY.md).
+
+Albo wybierz dłuższą drogę — przeczytaj kod, a potem uruchom go z repozytorium:
 
 ```bash
 git clone https://github.com/Y-Solo/mooch
@@ -132,6 +134,8 @@ cd mooch
 less install.sh
 sudo ./install.sh
 ```
+
+Jeśli później coś nie działa, `sudo ./diag.sh` (w repozytorium) przechodzi całą instalację i mówi prostymi słowami, co znalazł.
 
 Instalator wyjaśnia każdy krok po drodze, sprawdza twój sprzęt i — na końcu — wypisuje mały
 **prompt, który możesz wkleić do Hermes Agent, którego sam hostujesz na swoim stale włączonym
@@ -204,6 +208,8 @@ mooch config                 # pokaz aktualne ustawienia
 mooch set idle 300           # wylacz po 5 minutach bezczynnosci (domyslnie: 60)
 mooch set idle 0             # nigdy nie wylaczaj automatycznie
 mooch set clients 192.168.1.20,127.0.0.1
+mooch status                 # czy działa, i o co może prosić zdalny agent
+mooch logs                   # śledzić dziennik kontrolera
 ```
 
 Instalator pyta o ten czas podczas instalacji; zmień go później w dowolnym momencie przez

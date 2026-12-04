@@ -445,10 +445,6 @@ install_user_tools() {
     log "Per-user tools for ${CALLER} (no root)"
     run install -d -o "$CALLER" -g "$CALLER" "$home/.local/bin"
     run install -m 0755 -o "$CALLER" -g "$CALLER" "$SELF/cli/mooch" "$home/.local/bin/"
-    # An older version shipped a GUI desktop entry: remove it if present.
-    if [ -e "$home/.local/share/applications/mooch.desktop" ]; then
-        run rm -f "$home/.local/share/applications/mooch.desktop"
-    fi
     ok "mooch -> ${home}/.local/bin"
 }
 
@@ -565,6 +561,8 @@ ${C_GREEN}  +-------------------------------------------------------------+${C_O
     mooch config                  show settings;  mooch set idle <s>  to change them
     mooch restart                 restart the LLM and controller
     mooch uninstall               remove MOOCH from this PC
+
+  If your shell says "mooch: command not found", log out and back in.
 
   Logs      : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
   Config    : ${CFG_DIR}/mooch.env

@@ -24,15 +24,19 @@ jobs:
         run: |
           set -euo pipefail
           ver="${GITHUB_REF_NAME#v}"
-          out="mooch-${ver}"
           mkdir -p dist
-          git archive --format=tar.gz --prefix="${out}/" -o "dist/${out}.tar.gz" HEAD
-          ( cd dist && sha256sum "${out}.tar.gz" > "${out}.tar.gz.sha256" && sha256sum *.tar.gz > SHA256SUMS )
+          # A FIXED prefix and a STABLE file name, so the documented one-liner is
+          # short and stays valid from one release to the next:
+          #   .../releases/latest/download/mooch.tar.gz  ->  ./mooch/install.sh
+          # The versioned copy beside it is the same bytes, kept for the record.
+          git archive --format=tar.gz --prefix="mooch/" -o "dist/mooch.tar.gz" HEAD
+          cp dist/mooch.tar.gz "dist/mooch-${ver}.tar.gz"
+          ( cd dist && sha256sum mooch.tar.gz "mooch-${ver}.tar.gz" > SHA256SUMS )
           ls -l dist
 
       - uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3
       - name: Sign with cosign (keyless)
-        run: cosign sign-blob --yes dist/mooch-*.tar.gz --output-signature dist/mooch.tar.gz.sig
+        run: cosign sign-blob --yes dist/mooch.tar.gz --output-signature dist/mooch.tar.gz.sig
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2

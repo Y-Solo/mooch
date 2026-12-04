@@ -126,10 +126,12 @@ Il faut une machine Linux avec un podman récent et un GPU compatible. Il n'a é
 une machine vierge :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
+d=$(mktemp -d) && curl -fsSL https://github.com/Y-Solo/mooch/releases/latest/download/mooch.tar.gz | tar xz -C "$d" && sudo "$d/mooch/install.sh"
 ```
 
-Ou, si tu préfères lire avant d'exécuter (c'est conseillé) :
+Ça télécharge la dernière **release** — un instantané scellé, pas une branche : ce que tu obtiens ne peut pas changer sous tes pieds. Tu peux le vérifier avant de l'exécuter : voir *Chaîne d'approvisionnement* dans [SECURITY.md](SECURITY.md).
+
+Ou prends le chemin long — lis le code, puis exécute-le depuis le dépôt :
 
 ```bash
 git clone https://github.com/Y-Solo/mooch
@@ -137,6 +139,8 @@ cd mooch
 less install.sh
 sudo ./install.sh
 ```
+
+Si quelque chose cloche ensuite, `sudo ./diag.sh` (dans le dépôt) parcourt toute l'installation et dit, en clair, ce qu'il a trouvé.
 
 L'installeur explique chaque étape en chemin, vérifie ton matériel, et — à la fin — affiche un
 petit **prompt à coller dans le Hermes Agent que tu auto-héberges sur ton mini-PC toujours
@@ -211,6 +215,8 @@ mooch config                 # afficher les réglages actuels
 mooch set idle 300           # éteindre après 5 min d'inactivité (défaut : 60)
 mooch set idle 0             # ne jamais éteindre automatiquement
 mooch set clients 192.168.1.20,127.0.0.1
+mooch status                 # est-ce que ça tourne, et ce que l'agent distant peut demander
+mooch logs                   # suivre le journal du contrôleur
 ```
 
 L'installeur demande ce délai pendant l'installation ; modifie-le ensuite à tout moment avec

@@ -66,13 +66,15 @@ privileges at all. Uninstalling removes everything it created.
 ## Supply chain
 
 - Releases ship a `SHA256SUMS` file and a **keyless cosign** signature (Sigstore, GitHub OIDC).
-  Verify with:
+  Verify the download before running it:
 
   ```bash
   cosign verify-blob \
     --certificate-identity-regexp '^https://github.com/Y-Solo/mooch/' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-    --signature mooch.tar.gz.sig mooch-<ver>.tar.gz
+    --signature mooch.tar.gz.sig mooch.tar.gz
+
+  sha256sum -c SHA256SUMS
   ```
 
 - Container images are **pinned**: the Strata tag to an exact version, the Fedora base to a release
