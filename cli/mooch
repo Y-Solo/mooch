@@ -38,6 +38,11 @@ Engines:
   mooch engine                  show the engine the LLM session uses
   mooch engine <name>           switch it (needs sudo)
 
+Engine settings (no root, applied at the next start):
+  mooch args                    what the engine receives, plus your extras
+  mooch arg KEY=VALUE           add or replace one (the engine's own name)
+  mooch arg -KEY                remove one
+
 Models:
   mooch pull <model>            download and switch model (e.g. inkling-2-mini/SQ-10)
   mooch current                 show the active engine + model
@@ -159,6 +164,18 @@ engine_image() {  # $1 = engine -> the resolved, pinned image ref (empty when bu
     printf '%s' "$img"
 }
 
+# The newest release of an engine's upstream repo, or empty (no BUILD_REPO, no
+# network). GitHub's releases/latest excludes prereleases and drafts, so this is
+# the same version the installer resolves for BUILD_REF=latest.
+engine_latest_release() {  # $1 = engine
+    local repo; repo="$(engine_get "$1" BUILD_REPO)"
+    [ -n "$repo" ] || return 0
+    command -v curl >/dev/null 2>&1 || return 0
+    curl -fsSL -m 10 -H 'Accept: application/vnd.github+json' \
+        "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null \
+        | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1
+}
+
 # Fill {placeholders} in a descriptor template from the current model/settings.
 render() {  # $1 = template
     local t="$1"
@@ -181,15 +198,41 @@ render() {  # $1 = template
 cmd_engines() {
     require_group
     local cur; cur="$(current_engine)"
-    local n t img
+    local n t img ref bref bcommit latest
     [ -n "$(engine_names)" ] || die "no engines in $ENGINES_DIR"
     while IFS= read -r n; do
         [ -n "$n" ] || continue
         t="$(engine_get "$n" TITLE)"
         img="$(engine_image "$n")"
         printf '%-12s %s%s\n' "$n" "${t:-$n}" "$( [ "$n" = "$cur" ] && echo '   <- current' )"
-        if [ -n "$img" ]; then printf '             image: %s\n' "$img"
-        else printf '             built from: %s (%s)\n' "$(engine_get "$n" BUILD_URL)" "$(engine_get "$n" BUILD_REF)"; fi
+        if [ -n "$img" ]; then
+            printf '             image: %s\n' "$img"
+            continue
+        fi
+        ref="$(engine_get "$n" BUILD_REF)"
+        printf '             built from: %s (%s)\n' "$(engine_get "$n" BUILD_URL)" "$ref"
+        bref=""; bcommit=""
+        if [ -r "$ENGINES_DIR/$n.built" ]; then
+            bref="$(sed -n 's/^ref=//p' "$ENGINES_DIR/$n.built" | head -1)"
+            bcommit="$(sed -n 's/^commit=//p' "$ENGINES_DIR/$n.built" | head -1)"
+        fi
+        if [ -n "$bref" ]; then
+            printf '             installed:  %s (%s)\n' "$bref" "${bcommit:0:12}"
+        else
+            printf '             installed:  not built yet\n'
+        fi
+        case "$ref" in
+            latest|LATEST)
+                latest="$(engine_latest_release "$n")"
+                [ -n "$latest" ] || continue
+                if [ "$latest" = "$bref" ]; then
+                    printf '             up to date (%s)\n' "$latest"
+                else
+                    printf '             newer release: %s  ->  sudo ./install.sh --engine %s\n' \
+                        "$latest" "$n"
+                fi
+                ;;
+        esac
     done <<< "$(engine_names)"
 }
 
@@ -206,6 +249,94 @@ cmd_engine() {
     set_setting ENGINE "$name"
     echo "engine -> $name"
     echo "It applies at the next LLM start. Apply it now with:  mooch restart   (needs sudo)"
+}
+
+# Fill the R_* variables render() uses, from an engine and a model reference.
+render_vars_for() {  # $1 = engine, $2 = model reference
+    local engine="$1" ref="$2"
+    R_REF="$ref"
+    R_FAMILY="${ref%%/*}"; R_MODEL="${ref#*/}"
+    if [ "$R_MODEL" = "$ref" ]; then R_MODEL=""; fi
+    # "file:<name>" -> a .gguf fetched into the shared folder (mooch fetch).
+    R_NAME= R_PATH=
+    case "$ref" in
+        file:*) R_NAME="${ref#file:}"; R_PATH="/data/gguf/$R_NAME" ;;
+    esac
+    R_CONTEXT="$(read_key CONTEXT)"; R_KV="$(read_key KV)"; R_VISION="$(read_key VISION)"
+    R_CONTEXT="${R_CONTEXT:-256k}"; R_KV="${R_KV:-q4_0}"; R_VISION="${R_VISION:-off}"
+    R_STORE="/data"
+    R_FLAVOR="$(gpu_flavor "$engine")"
+    R_CUDA_ARCH="$(gpu_cuda_arch)"
+    R_GGUF="$(engine_get "$engine" SHARED_GGUF)"
+}
+
+# --- extra engine settings (engine.env): no root, applied at the next start --
+# The file holds raw KEY=VALUE lines handed to the engine as environment, so it
+# is engine-specific: STRATA_SET / KV / DRAFTING for strata and polystrata,
+# LLAMA_ARG_* for llama.cpp. The supervisor exports it verbatim and restarts the
+# engine when it changes.
+engine_env_file() { printf '%s' "$CTRL_DIR/engine.env"; }
+
+engine_env_set() {  # $1 = KEY, $2 = VALUE
+    local key="$1" val="$2" f tmp
+    f="$(engine_env_file)"; [ -e "$f" ] || : > "$f"
+    tmp="$(mktemp)"
+    grep -v "^${key}=" "$f" > "$tmp" 2>/dev/null || true
+    { cat "$tmp"; printf '%s=%s\n' "$key" "$val"; } > "$f"
+    rm -f "$tmp"
+}
+
+engine_env_unset() {  # $1 = KEY
+    local key="$1" f tmp
+    f="$(engine_env_file)"; [ -e "$f" ] || return 0
+    tmp="$(mktemp)"
+    grep -v "^${key}=" "$f" > "$tmp" 2>/dev/null || true
+    cat "$tmp" > "$f"
+    rm -f "$tmp"
+}
+
+cmd_args() {
+    require_group
+    local f; f="$(engine_env_file)"
+    local engine; engine="$(current_engine)"
+    echo "engine: $engine"
+    render_vars_for "$engine" "$(active_ref)"
+    local k v
+    for k in MODEL_ENV TUNING_ENV DEFAULT_ENV ENV_STORE; do
+        v="$(render "$(engine_get "$engine" "$k")")"
+        [ -n "$v" ] && printf '  %s\n' "$v"
+    done
+    echo
+    if [ -s "$f" ] && grep -qvE '^[[:space:]]*(#|$)' "$f"; then
+        echo "extra settings ($f):"
+        grep -vE '^[[:space:]]*(#|$)' "$f" | sed 's/^/  /'
+    else
+        echo "no extra settings yet ($f)."
+        echo "Example:  mooch arg STRATA_SET=--kv-resident 32768 --basinkv"
+    fi
+    echo
+    echo "They apply at the next engine start (a few seconds), no root needed."
+}
+
+cmd_arg() {
+    local a="${1:-}" k v
+    [ -n "$a" ] || die "usage: mooch arg KEY=VALUE   (or: mooch arg -KEY   to remove)"
+    require_group
+    case "$a" in
+        -*)
+            k="${a#-}"
+            case "$k" in ''|*[!A-Za-z0-9_]*) die "not a setting name: $a" ;; esac
+            engine_env_unset "$k"; echo "removed $k"
+            ;;
+        *=*)
+            k="${a%%=*}"; v="${a#*=}"
+            case "$k" in [A-Za-z_]*) ;; *) die "not a setting name: $k" ;; esac
+            case "$k" in *[!A-Za-z0-9_]*) die "not a setting name: $k (letters, digits and _ only)" ;; esac
+            engine_env_set "$k" "$v"; echo "$k set"
+            ;;
+        *) die "expected KEY=VALUE, or -KEY to remove" ;;
+    esac
+    echo "It applies at the next engine start (a few seconds)."
 }
 
 # --- the model reference (one opaque string, engine-interpreted) --------------
@@ -530,18 +661,7 @@ cmd_try() {
     validate_ref "$ref"
 
     R_REF="$ref"
-    R_FAMILY="${ref%%/*}"; R_MODEL="${ref#*/}"; [ "$R_MODEL" = "$ref" ] && R_MODEL=""
-    # "file:<name>" -> a .gguf fetched into the shared folder (mooch fetch).
-    R_NAME= R_PATH=
-    case "$ref" in
-        file:*) R_NAME="${ref#file:}"; R_PATH="/data/gguf/$R_NAME" ;;
-    esac
-    R_CONTEXT="$(read_key CONTEXT)"; R_KV="$(read_key KV)"; R_VISION="$(read_key VISION)"
-    R_CONTEXT="${R_CONTEXT:-256k}"; R_KV="${R_KV:-q4_0}"; R_VISION="${R_VISION:-off}"
-    R_STORE="/data"
-    R_FLAVOR="$(gpu_flavor "$engine")"
-    R_CUDA_ARCH="$(gpu_cuda_arch)"
-    R_GGUF="$(engine_get "$engine" SHARED_GGUF)"
+    render_vars_for "$engine" "$ref"
 
     E_NAME="$engine"
     E_IMAGE="$(engine_image "$engine")"
@@ -578,6 +698,11 @@ cmd_try() {
             echo            # tr leaves no trailing newline: without this, two keys would glue
         done
         echo "API_KEY=$TRY_KEY"
+        # The user's extra engine settings (engine.env) come next, so a test runs
+        # what the background session would run; --env still wins over them.
+        if [ -r "$CTRL_DIR/engine.env" ]; then
+            grep -E '^[A-Za-z_][A-Za-z0-9_]*=' "$CTRL_DIR/engine.env" || true
+        fi
         # User overrides come last, so they win - and keep any space they hold.
         local kv; for kv in ${extra[@]+"${extra[@]}"}; do
             case "$kv" in *=*) echo "$kv" ;; *) die "--env expects KEY=VALUE, got: $kv" ;; esac
@@ -606,6 +731,8 @@ cmd_try() {
 
 case "${1:-help}" in
     engines) cmd_engines ;;
+    args)    cmd_args ;;
+    arg)     shift; cmd_arg "${1:-}" ;;
     engine)  shift; cmd_engine "${1:-}" ;;
     pull)    shift; cmd_pull "${1:-}" ;;
     try)     shift; cmd_try "$@" ;;

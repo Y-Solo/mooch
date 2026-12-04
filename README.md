@@ -221,6 +221,12 @@ mooch engines                             # what is installed, and what each one
 mooch set engine llamacpp                 # the preference (apply it with: mooch restart)
 ```
 
+`polystrata` has no prebuilt image, so the installer builds it on your machine from the upstream
+source. It follows the **newest release** by default (`BUILD_REF=latest`): the installer resolves
+that to a concrete tag *before it builds anything*, prints it, and records it — `mooch engines`
+shows the version you have and tells you when a newer one exists. Pin an exact tag in
+`engines/polystrata.conf` (or pass `--engine-ref <tag>`) when you want a reproducible install.
+
 And compare them **in your own session**, on the GPU, with no root — one after another, with any
 setting you like:
 
@@ -289,6 +295,32 @@ mooch logs                   # follow the LLM + controller log
 
 The installer asks for this delay during install; change it any time afterwards with
 `mooch set idle <seconds>`.
+
+### Extra engine settings
+
+Anything the engine itself takes — a KV format, a drafter, a long-context mode — goes in one more
+plain file, with no root, and it applies in seconds:
+
+```bash
+mooch args                                        # what the engine receives, plus your extras
+mooch arg KV=k8v4                                 # one setting, under the engine's own name
+mooch arg 'STRATA_SET=--kv-resident 32768 --basinkv'
+mooch arg -KV                                     # remove one
+```
+
+The names are the engine's, so the file is engine-specific: `STRATA_SET` (the catch-all,
+space-separated `KEY=VALUE`, exactly as `strata launch --set` takes them), `KV`, `DRAFTING`,
+`DRAFT_VOCAB` and `PARALLEL` for Strata and PolyStrata; `LLAMA_ARG_*` for llama.cpp. The engine
+restarts a few seconds after the file changes, and `mooch try` uses the same settings — so what you
+measure in your session is what the background session will run.
+
+A worked example, PolyStrata on a 12 GB card: keep the context streamed and give the rest of the
+VRAM to the expert cache.
+
+```bash
+mooch arg KV=k8v4
+mooch arg 'STRATA_SET=--kv-resident 32768 --vram-reserve-mib 512'
+```
 
 ## Requirements
 

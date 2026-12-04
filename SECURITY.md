@@ -85,7 +85,9 @@ privileges at all. Uninstalling removes everything it created.
 
 - Container images are **pinned**: the engine image to an exact version or, better, an `@sha256:`
   digest; the Fedora base to a release tag (`fedora:43`) — never a bare `:latest`. The installer
-  **refuses** an engine whose descriptor pins a moving `:latest`.
+  **refuses** an engine whose descriptor pins a moving `:latest`. (A **git** ref is a different
+  thing: `BUILD_REF=latest` is resolved to a concrete tag at build time — see *Engines and the
+  supply chain*.)
 - The release workflow pins every GitHub Action to a **full commit SHA**, and checks the repository
   out with `persist-credentials: false`.
 
@@ -97,9 +99,14 @@ from and how to start it. What that changes for trust:
 - **`strata`, `llamacpp`** — a **prebuilt upstream image**, pinned in the descriptor: a version tag,
   or an `@sha256:` digest (llama.cpp is digest-pinned). MOOCH verifies nothing about them; they are
   the upstream projects' images, and the descriptor names the exact bytes.
-- **`polystrata`** — no prebuilt image exists, so the installer **builds it on your machine** from a
-  **pinned git ref** (`BUILD_REF`) of the upstream repository. The trust anchor is that commit, not a
-  signature: read it before you install, the way you would read `install.sh`.
+- **`polystrata`** — no prebuilt image exists, so the installer **builds it on your machine** from
+  the upstream repository. The trust anchor is a **git commit**, not a signature: read it before you
+  install, the way you would read `install.sh`. The descriptor ships `BUILD_REF=latest`, which the
+  installer resolves to a concrete release tag **before it builds anything** (GitHub's
+  `releases/latest` excludes prereleases), prints, and records in `<shared>/engines/polystrata.built`
+  together with the commit — so a fresh install tracks upstream, and you can still see exactly which
+  commit you got. Pin an exact tag (`BUILD_REF=v0.2.20-poly.10`) or pass `--engine-ref <tag>` for a
+  reproducible build.
 - Whatever the engine, **the isolation is unchanged**: rootless container, no system bus, no home,
   read-only root filesystem, `cap-drop ALL`. And the release's own cosign signature covers MOOCH's
   scripts — never an engine image.

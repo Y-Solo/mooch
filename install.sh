@@ -39,6 +39,7 @@ POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
 
 ENGINE="strata"             # which engine the LLM session runs (engines/<name>.conf)
 ENGINE_ARG_SET=0            # 1 when --engine was passed (then the engine is not asked)
+ENGINE_REF_ARG=""           # --engine-ref: override the source ref of a built engine
 ENGINE_REF=""               # the engine's resolved, PINNED image (set in build_images)
 STRATA_VER="0.2.20"
 STRATA_IMAGE=""             # explicit image override (--strata-image)
@@ -131,6 +132,8 @@ Usage: sudo ./install.sh [options]
 Options:
   --engine NAME          Which engine the LLM session runs: a file engines/NAME.conf
                          (shipped: strata, polystrata, llamacpp). Default: strata
+  --engine-ref REF       Override the source ref of an engine MOOCH builds from
+                         source (a tag, or 'latest')
   --strata-image TAG     Override the resolved engine image (default: from the GPU)
   --poweroff-backend B   auto (default) | polkit | none
   --dry-run              Detect everything and print the setup prompt, change nothing
@@ -152,6 +155,8 @@ parse_args() {
         case "$1" in
             --engine) ENGINE="${2:-}"; ENGINE_ARG_SET=1; shift 2 ;;
             --engine=*) ENGINE="${1#*=}"; ENGINE_ARG_SET=1; shift ;;
+            --engine-ref) ENGINE_REF_ARG="${2:-}"; shift 2 ;;
+            --engine-ref=*) ENGINE_REF_ARG="${1#*=}"; shift ;;
             --strata-image) STRATA_IMAGE="${2:-}"; shift 2 ;;
             --strata-image=*) STRATA_IMAGE="${1#*=}"; shift ;;
             --poweroff-backend) POWEROFF_BACKEND="${2:-}"; shift 2 ;;
@@ -262,6 +267,32 @@ ask_engine() {
         warn "no terminal to ask on - keeping engine '${ENGINE}' (change later: mooch set engine <name>)"
     fi
     ok "engine -> ${ENGINE}  (change later: mooch set engine <name>)"
+}
+
+# --- the engine's source ref: a pin, or 'latest' -----------------------------
+# A descriptor may pin an exact tag (a reproducible install) or ask for the
+# newest release with BUILD_REF=latest. 'latest' is resolved HERE, at build time,
+# to a concrete release tag - GitHub's releases/latest excludes prereleases and
+# drafts - and the tag AND the commit it resolved to are printed and recorded in
+# <shared>/engines/<name>.built. So the version is chosen at install rather than
+# frozen in the repo, but you can still see exactly what you built. --engine-ref
+# overrides both. An unreachable API is a hard stop, never a silent fallback:
+# better to stop than to build a version you did not choose.
+RESOLVED_REF=""
+resolve_build_ref() {  # $1 = the ref from the descriptor (or from --engine-ref)
+    local ref="$1" repo tag
+    case "$ref" in
+        latest|LATEST) : ;;
+        *) RESOLVED_REF="$ref"; return 0 ;;
+    esac
+    repo="$(engine_get BUILD_REPO)"
+    [ -n "$repo" ] || die "engine '$ENGINE' asks for 'latest' but its descriptor has no BUILD_REPO"
+    have curl || die "'latest' needs curl to ask GitHub for the newest release of $repo"
+    tag="$(curl -fsSL -m 20 -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null \
+            | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1 || true)"
+    [ -n "$tag" ] || die "could not read the newest release of $repo (offline, or rate-limited). Pin an exact BUILD_REF, or pass --engine-ref <tag>."
+    RESOLVED_REF="$tag"
 }
 
 # --- GPU detection -> the engine's image flavor ------------------------------
@@ -425,21 +456,32 @@ build_images() {
 
     ENGINE_REF="$(resolve_engine_image)"
     if [ -z "$ENGINE_REF" ]; then
-        # No prebuilt image: build the engine from its PINNED source, then wrap it.
-        local url ref df src
-        url="$(engine_get BUILD_URL)"; ref="$(engine_get BUILD_REF)"
+        # No prebuilt image: build the engine from its source, then wrap it.
+        # The ref is either an exact tag (a reproducible install) or 'latest',
+        # which is resolved to a concrete release tag right here.
+        local url ref df src built prev
+        url="$(engine_get BUILD_URL)"
+        resolve_build_ref "${ENGINE_REF_ARG:-$(engine_get BUILD_REF)}"
+        ref="$RESOLVED_REF"
         df="$(engine_get BUILD_DOCKERFILE)"; df="${df:-Dockerfile}"
         [ -n "$url" ] || die "engine '$ENGINE' has neither IMAGE nor BUILD_URL in its descriptor"
         src="$build_dir/engine-src"
+        built="$SHARED_DIR/engines/$ENGINE.built"
         run install -d -o "$LLM_USER" -g "$LLM_USER" "$build_dir"
-        if [ ! -d "$src/.git" ]; then
-            spin "fetching $url (${ref:-default branch})" \
+        # Re-clone only when the resolved ref changed: re-running the installer
+        # must MOVE the engine forward, not silently reuse the old source tree.
+        prev=""; [ -e "$built" ] && prev="$(sed -n 's/^ref=//p' "$built" 2>/dev/null | head -1)"
+        if [ -d "$src/.git" ] && [ "$prev" = "$ref" ]; then
+            ok "engine source already at ${ref} (nothing to fetch)"
+        else
+            if [ -d "$src" ]; then run rm -rf "$src"; fi
+            spin "fetching $url (${ref})" \
                 as_llm git clone --depth 1 ${ref:+--branch "$ref"} "$url" "$src"
         fi
         # BUILD_ARGS is a LIST of build arguments: an engine may need several
         # (CUDA_ARCHITECTURES, the commit it is built from, a base image...).
         # Each becomes its OWN --build-arg, and {commit} is the commit we cloned.
-        local commit a; local -a bargs=()
+        local commit a rec; local -a bargs=()
         commit="$(git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)"
         for a in $(engine_get BUILD_ARGS); do
             a="${a//\{cuda_arch\}/$CUDA_ARCH}"; a="${a//\{commit\}/$commit}"
@@ -449,6 +491,14 @@ build_images() {
             as_llm podman build -f "$src/$df" "${bargs[@]+"${bargs[@]}"}" \
                 -t "localhost/engine-$ENGINE:latest" "$src"
         ENGINE_REF="localhost/engine-$ENGINE:latest"
+        # Record what was built, group-readable: 'mooch engines' reads it to show
+        # the installed version and to say when a newer release exists.
+        rec="$(mktemp)"
+        printf 'ref=%s\ncommit=%s\nbuilt=%s\n' \
+            "$ref" "$commit" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$rec"
+        run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$rec" "$built"
+        rm -f "$rec"
+        ok "engine ${ref} (${commit:0:12})"
     else
         case "$ENGINE_REF" in
             *@sha256:*) : ;;                                        # digest-pinned: best
@@ -558,6 +608,14 @@ ensure_share() {
     fi
     run chgrp "$LLM_GROUP" "$SHARED_DIR/settings.conf" 2>/dev/null || true
     run chmod 0664 "$SHARED_DIR/settings.conf" 2>/dev/null || true
+    # Extra engine settings (env for the active engine), same deal: written by the
+    # human, no root, and read by the supervisor - which restarts the engine when
+    # it changes. See: mooch args / mooch arg.
+    if [ ! -e "$SHARED_DIR/engine.env" ]; then
+        run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/engine.env" "$SHARED_DIR/engine.env"
+    fi
+    run chgrp "$LLM_GROUP" "$SHARED_DIR/engine.env" 2>/dev/null || true
+    run chmod 0664 "$SHARED_DIR/engine.env" 2>/dev/null || true
     if [ -n "$IDLE_TIMEOUT_ARG" ] && [ "$DRY_RUN" = 0 ]; then
         apply_setting IDLE_TIMEOUT "$IDLE_TIMEOUT_ARG"
         ok "idle timeout set to ${IDLE_TIMEOUT_ARG}s"
@@ -691,7 +749,7 @@ main() {
     engine_require
     detect_gpu
     _eref="$(resolve_engine_image)"
-    ok "engine: ${ENGINE}  image: ${_eref:-built from $(engine_get BUILD_URL)}"
+    ok "engine: ${ENGINE}  image: ${_eref:-built from $(engine_get BUILD_URL) @ ${ENGINE_REF_ARG:-$(engine_get BUILD_REF)}}"
     detect_network
     read_config
     setup_wol "$PC_MAC"

@@ -128,6 +128,21 @@ if [ -d "$SELF/engines" ]; then
             || warn "descriptor drift: $b differs from the shipped one (re-install to refresh)"
     done
 fi
+# What each source-built engine was actually built from ('latest' is resolved to
+# a concrete tag at build time; the file records the tag AND the commit).
+for f in "$SHARED"/engines/*.built; do
+    [ -e "$f" ] || continue
+    inf "engine built: $(basename "$f" .built) $(sed -n 's/^ref=//p' "$f" | head -1) @ $(sed -n 's/^commit=//p' "$f" | head -1 | cut -c1-12)"
+done
+# The extra engine settings the human edits with 'mooch arg' (no root).
+if [ -e "$SHARED/engine.env" ]; then
+    ok "engine settings: $SHARED/engine.env"
+    [ -n "$(find "$SHARED/engine.env" -perm -0020 2>/dev/null)" ] \
+        && ok "  group-writable (mooch arg works with no root)" \
+        || warn "  not group-writable -> 'mooch arg' would fail"
+else
+    warn "$SHARED/engine.env missing (re-install to get it)"
+fi
 
 sec "5. Per-user 'try' service"
 if [ -n "$CALLER" ] && [ "$CALLER" != root ]; then

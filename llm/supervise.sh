@@ -21,6 +21,7 @@ SETTINGS="$CTRL/settings.conf"
 ENGINES="$CTRL/engines"
 HOLD_STOP="$CTRL/stop"
 HOLD_TRY="$CTRL/try"
+USER_ENV="$CTRL/engine.env"     # extra engine settings, written by the human
 STORE_IN=/data
 
 REF= FAMILY= MODEL= CONTEXT= KV= VISION=
@@ -52,8 +53,25 @@ render() {  # fill {placeholders} - sed, so it works on any /bin/sh
         -e "s|{store}|$STORE_IN|g" -e "s|{gguf}|$(desc "$ENGINE" SHARED_GGUF)|g"
 }
 
-conf_snapshot() { cat "$CONF" 2>/dev/null || true; }
+conf_snapshot() { { cat "$CONF" 2>/dev/null; cat "$USER_ENV" 2>/dev/null; } || true; }
 held() { [ -e "$HOLD_STOP" ] || [ -e "$HOLD_TRY" ]; }
+
+# Extra engine settings (see: mooch arg). They are exported VERBATIM: a value may
+# hold spaces - STRATA_SET="--kv-resident 32768 --basinkv" - which the word-split
+# ENVV string below could not carry. Keys are checked, and the handful of names
+# that would break the engine's own environment are refused.
+read_user_env() {
+    [ -r "$USER_ENV" ] || return 0
+    local line k v
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in ''|'#'*) continue ;; *=*) ;; *) continue ;; esac
+        k="${line%%=*}"; v="${line#*=}"
+        case "$k" in [A-Za-z_]*) ;; *) continue ;; esac
+        case "$k" in *[!A-Za-z0-9_]*) continue ;; esac
+        case "$k" in PATH|HOME|PWD|IFS|ENV|SHELL|USER|LOGNAME|LD_*) continue ;; esac
+        export "$k=$v"
+    done < "$USER_ENV"
+}
 
 # --- which engine, and how to start it ---------------------------------------
 ENGINE=""
@@ -77,9 +95,11 @@ build_env() {
 
 start_engine() {
     read_conf
+    read_user_env
     build_env
     echo "[supervise] engine=$ENGINE model=${REF:-?} cmd=$CMD"
     echo "[supervise] env=$ENVV"
+    [ -r "$USER_ENV" ] && echo "[supervise] extra engine settings: $(sed -n 's/^\([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' "$USER_ENV" | tr '\n' ' ')"
     [ -n "$WORKDIR" ] && cd "$WORKDIR" 2>/dev/null
     # shellcheck disable=SC2086
     env $ENVV sh -c "$CMD" &
