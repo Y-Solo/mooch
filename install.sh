@@ -46,8 +46,12 @@ DRY_RUN=0
 # --- output helpers ----------------------------------------------------------
 # Colour only on a real terminal, and honour NO_COLOR (https://no-color.org).
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
-    C_CYAN='\033[1;36m'; C_GREEN='\033[1;32m'; C_YELLOW='\033[1;33m'
-    C_RED='\033[1;31m'; C_BLUE='\033[1;34m'; C_DIM='\033[2m'; C_OFF='\033[0m'
+    # ANSI-C quoting ($'...') is required here. With plain quotes the variable holds
+    # the six characters \033[1;36m, and `printf %s` never reinterprets escapes in
+    # an argument — the terminal then shows the codes as literal text instead of
+    # colours.
+    C_CYAN=$'\033[1;36m'; C_GREEN=$'\033[1;32m'; C_YELLOW=$'\033[1;33m'
+    C_RED=$'\033[1;31m'; C_BLUE=$'\033[1;34m'; C_DIM=$'\033[2m'; C_OFF=$'\033[0m'
 else
     C_CYAN=; C_GREEN=; C_YELLOW=; C_RED=; C_BLUE=; C_DIM=; C_OFF=
 fi
