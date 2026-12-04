@@ -87,15 +87,14 @@ The result is a home whose power floor stays where you set it — and a 400-watt
 it earns its keep, not because leaving it on was the path of least resistance.
 
 ```bash
-# On your Proxmox host — this community helper builds a Debian 13 LXC and
-# installs Hermes Agent inside it:
+# On your Proxmox host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
 
-That helper is a **Proxmox VE** script: by default it creates an unprivileged **Debian 13** LXC
-(2 vCPU, 4 GB RAM, 20 GB disk). It has nothing to do with MOOCH's own Bluefin-only testing. It is
-community-maintained and the command above follows its `main` branch, so check its source page for
-the version and defaults you will actually get.
+That is the community helper from [community-scripts.org](https://community-scripts.org/scripts/hermesagent):
+one command, and it spins up a small unprivileged **Debian 13** LXC on Proxmox VE with Hermes Agent
+inside. It belongs to that project, not to MOOCH, and the command follows its `main` branch — see its
+page for the version and resources you will actually get.
 
 Then point that agent's local model at MOOCH (see Hermes Agent's *Local Models* guide).
 
@@ -117,7 +116,8 @@ may be moonlighting — but it is moonlighting *for you*.
 
 ## Quick start
 
-Needs a Linux machine with a recent podman and a compatible GPU (see *Requirements*). On a fresh
+Needs a Linux machine with a recent podman and a compatible GPU. It has only been tested on
+**Fedora Atomic "Bluefin"** — see *Requirements* for the honest version of that claim. On a fresh
 machine:
 
 ```bash
@@ -137,8 +137,13 @@ The installer explains each step as it goes, checks your hardware, and — at th
 small **prompt you can paste into the Hermes Agent you self-host on your always-on mini-PC**, so
 it learns how to talk to this machine on its own. No configuration files to write by hand.
 
-Then pick a model, **on the gaming PC**. Any model. No root, no editing, no list of "approved"
-choices:
+> **The one honest catch.** That last step is done *by the agent itself*, so the agent has to be up
+> and thinking — which means it still needs a cloud model at that moment, because there is no local
+> one yet. That is the small compromise in the design: a cloud model once, to introduce the local
+> one. It was tested with **DeepSeek Flash**; ChatGPT, Gemini or Claude should work just as well.
+> Once MOOCH is running, switch the agent over and it stays on your hardware.
+
+Then pick a model, **on the gaming PC** — any model, with no root and nothing to edit:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # run this ON the gaming PC
@@ -175,8 +180,7 @@ reasoning ([PUBLISHING.md](PUBLISHING.md)) and the installer itself, which expla
 
 ## Choosing models
 
-There is deliberately **no catalogue to maintain and no model shipped**. Pick whatever your
-hardware and your curiosity can carry:
+Take whatever your hardware and your curiosity can carry:
 
 ```bash
 mooch pull qwen/IQ3_XXS          # download and switch

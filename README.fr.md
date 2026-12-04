@@ -92,15 +92,14 @@ Résultat : une maison dont le plancher de consommation reste où tu l'as fixé 
 facilité.
 
 ```bash
-# Sur ton hôte Proxmox — ce helper communautaire crée un LXC Debian 13 et y
-# installe Hermes Agent :
+# Sur ton hôte Proxmox :
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
 
-Ce helper est un script **Proxmox VE** : par défaut, il crée un LXC **Debian 13** non privilégié
-(2 vCPU, 4 Go de RAM, 20 Go de disque). Rien à voir avec le fait que MOOCH, lui, n'a été testé que
-sur Bluefin. Il est maintenu par la communauté et la commande ci-dessus suit sa branche `main` :
-consulte sa page source pour la version et les valeurs par défaut que tu obtiendras réellement.
+C'est le helper communautaire de [community-scripts.org](https://community-scripts.org/scripts/hermesagent) :
+une commande, et il monte un petit LXC **Debian 13** non privilégié sur Proxmox VE, avec Hermes Agent
+dedans. Il appartient à ce projet-là, pas à MOOCH, et la commande suit sa branche `main` — va voir sa
+page pour la version et les ressources que tu obtiendras réellement.
 
 Puis pointe le modèle local de cet agent vers MOOCH (voir le guide *Local Models* de Hermes Agent).
 
@@ -122,8 +121,9 @@ arrière-plan. Ton PC gamer travaille peut-être au noir — mais il travaille *
 
 ## Démarrage rapide
 
-Il faut une machine Linux avec un podman récent et un GPU compatible (voir *Prérequis*). Sur une
-machine vierge :
+Il faut une machine Linux avec un podman récent et un GPU compatible. Il n'a été testé que sur
+**Fedora Atomic « Bluefin »** — voir *Prérequis* pour la version honnête de cette affirmation. Sur
+une machine vierge :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
@@ -143,8 +143,14 @@ petit **prompt à coller dans le Hermes Agent que tu auto-héberges sur ton mini
 allumé**, pour qu'il apprenne tout seul à parler à cette machine. Aucun fichier de configuration à
 écrire à la main.
 
-Ensuite, choisis un modèle, **sur le PC gamer**. N'importe lequel. Sans root, sans édition, sans
-liste de choix « approuvés » :
+> **Le seul vrai compromis.** Cette dernière étape, c'est l'agent lui-même qui l'exécute : il doit
+> donc être opérationnel et « pensant » à ce moment-là, ce qui suppose encore un modèle dans le
+> cloud — il n'y a pas encore de modèle local vers qui basculer. C'est le petit compromis du
+> système : un modèle cloud une fois, pour présenter le modèle local. Testé avec **DeepSeek Flash** ;
+> ChatGPT, Gemini ou Claude devraient fonctionner tout aussi bien. Une fois MOOCH en place, tu
+> bascules l'agent dessus et il reste sur ton matériel.
+
+Ensuite, choisis un modèle, **sur le PC gamer** — n'importe lequel, sans root et sans rien éditer :
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # à exécuter SUR le PC gamer
@@ -183,8 +189,7 @@ chaque étape.
 
 ## Choisir un modèle
 
-Il n'y a volontairement **aucun catalogue à maintenir et aucun modèle livré**. Prends ce que ton
-matériel et ta curiosité peuvent porter :
+Prends ce que ton matériel et ta curiosité peuvent porter :
 
 ```bash
 mooch pull qwen/IQ3_XXS          # télécharger et basculer
