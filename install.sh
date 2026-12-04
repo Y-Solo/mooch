@@ -301,6 +301,16 @@ ensure_share() {
     [ -e "$SHARED_DIR/known.list" ] || run touch "$SHARED_DIR/known.list"
     run chgrp "$LLM_GROUP" "$SHARED_DIR/known.list" 2>/dev/null || true
     run chmod 0664 "$SHARED_DIR/known.list" 2>/dev/null || true
+    # Seed the known list with the current model so the catalogue is never empty.
+    if [ "$DRY_RUN" = 0 ] && [ ! -s "$SHARED_DIR/known.list" ] && [ -r "$SHARED_DIR/models.conf" ]; then
+        fam="$(sed -n 's/^FAMILY=//p' "$SHARED_DIR/models.conf" | head -1)"
+        mod="$(sed -n 's/^MODEL=//p'  "$SHARED_DIR/models.conf" | head -1)"
+        if [ -n "$fam" ] && [ -n "$mod" ]; then
+            printf '%s\n' "$fam/$mod" > "$SHARED_DIR/known.list"
+            chgrp "$LLM_GROUP" "$SHARED_DIR/known.list" 2>/dev/null || true
+            chmod 0664 "$SHARED_DIR/known.list" 2>/dev/null || true
+        fi
+    fi
     # Drop the legacy flag dir from older versions.
     [ -e "$LLM_HOME/.llm-ctrl" ] && run rm -rf "$LLM_HOME/.llm-ctrl" || true
     ok "$SHARED_DIR (group ${LLM_GROUP}${CALLER:+, ${CALLER} added})"
