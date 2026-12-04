@@ -234,6 +234,21 @@ Every engine keeps its models in **one shared volume** (`/var/lib/mooch/data`), 
 `mooch ls` and a single `mooch rm`. Engines that read **GGUF** also share one folder
 (`/var/lib/mooch/data/gguf`): a `.gguf` placed there is visible to all of them.
 
+### When a download crawls
+
+A single connection to a distant CDN is often capped — sometimes brutally. Measured here on one
+bad route: **34 KB/s from one stream, 57 MB/s from six**, same file, same minute. `mooch fetch`
+downloads a `.gguf` **in parallel** into the shared folder, so the engine then loads a local file,
+with no network at load time:
+
+```bash
+mooch fetch Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q8_0     # 6 connections by default
+mooch fetch ggml-org/models:stories15M --parts 12    # ask for more
+mooch try --engine llamacpp file:qwen2.5-0.5b-instruct-q8_0.gguf
+```
+
+The size is checked before the file is kept, and one copy serves every GGUF engine.
+
 ## Trying a model in your own session
 
 `mooch try` runs the *active* engine (Strata by default — see *Engines*) in your own session, on the same model store and with the same

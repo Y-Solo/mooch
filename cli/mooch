@@ -22,7 +22,7 @@ TRY_PORT="${MOOCH_TRY_PORT:-8090}"
 TRY_KEY="mooch-try-local"           # loopback only; a fixed local key is enough
 LLM_USER="${MOOCH_LLM_USER:-llm}"
 # Placeholders used by render(); initialised so "set -u" is happy.
-R_REF= R_FAMILY= R_MODEL= R_CONTEXT= R_KV= R_VISION= R_STORE= R_PORT= R_FLAVOR= R_CUDA_ARCH= R_GGUF=
+R_REF= R_FAMILY= R_MODEL= R_NAME= R_PATH= R_CONTEXT= R_KV= R_VISION= R_STORE= R_PORT= R_FLAVOR= R_CUDA_ARCH= R_GGUF=
 umask 002
 # Stable, machine-readable output (sizes as "9.0M", not "9,0M").
 export LC_ALL=C
@@ -43,6 +43,10 @@ Models:
   mooch current                 show the active engine + model
   mooch ls                      what the engine has stored on disk (with sizes)
   mooch rm <name>               delete a stored model (no root, asks first)
+
+Slow downloads (a single connection is often capped):
+  mooch fetch <repo>[:quant]    pull a .gguf into the shared folder, in parallel
+                                then: mooch try --engine llamacpp file:<name.gguf>
 
 Test / compare (no root, in YOUR session, on the GPU):
   mooch try [<model>]           run the current engine on a model, in your session
@@ -161,6 +165,8 @@ render() {  # $1 = template
     t="${t//\{ref\}/$R_REF}"
     t="${t//\{family\}/$R_FAMILY}"
     t="${t//\{model\}/$R_MODEL}"
+    t="${t//\{name\}/$R_NAME}"          # the file name, for a "file:" reference
+    t="${t//\{path\}/$R_PATH}"          # its path INSIDE the container
     t="${t//\{context\}/$R_CONTEXT}"
     t="${t//\{kv\}/$R_KV}"
     t="${t//\{vision\}/$R_VISION}"
@@ -205,6 +211,19 @@ cmd_engine() {
 # --- the model reference (one opaque string, engine-interpreted) --------------
 validate_ref() {  # $1 = the reference; dies unless it is safe in a shell-read file
     local ref="$1"
+    # "file:<name>" means a .gguf already in the shared folder (see: mooch fetch):
+    # only a bare file name is allowed, so it cannot walk out of that folder.
+    case "$ref" in
+        file:*)
+            local n="${ref#file:}"
+            case "$n" in
+                ''|*/*|.*) die "invalid file reference: $ref (expected file:<name.gguf>)" ;;
+                *[!A-Za-z0-9._+-]*) die "invalid file reference: $ref" ;;
+            esac
+            [ "${#n}" -le 128 ] || die "file name too long (max 128 characters)"
+            return 0
+            ;;
+    esac
     # Only characters that stay inert inside a shell-read KEY=VALUE file...
     case "$ref" in *[!A-Za-z0-9._+/:-]*) die "a model reference may only use A-Za-z0-9._+/-:" ;; esac
     # ...and a shape that can neither escape a directory nor become an option
@@ -249,6 +268,119 @@ cmd_pull() {
     echo "Requested: $ref  (engine: $(current_engine))"
     echo "The LLM downloads it at its next start (or, now and in your session: mooch try $ref)."
     echo "Watch:  mooch logs"
+}
+
+# --- fetch: pull a .gguf into the shared folder, in PARALLEL ------------------
+# Why not let the engine do it? Every HF client - llama.cpp included - fetches a
+# file over ONE connection. On a route that loses packets a single stream crawls
+# (measured on a bad one: 34 KB/s) while several streams saturate the line
+# (measured: 57 MB/s). So MOOCH fetches in parallel, into the folder every GGUF
+# engine already shares: the engine then loads a local file, with no network at
+# load time, and one copy serves every engine.
+GGUF_LOCAL="$STORE/gguf"
+HF_HOST="${MOOCH_HF_HOST:-https://huggingface.co}"
+
+fetch_usage() {
+    cat <<'EOF'
+mooch fetch - download a .gguf into the shared folder, in parallel.
+
+  mooch fetch <repo>[:quant]         e.g. mooch fetch Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q8_0
+  mooch fetch <repo>[:quant] --parts 8
+  mooch fetch --url <url> --name file.gguf
+
+A single connection to a distant CDN is often capped; several are not. The file
+lands in the folder shared by every GGUF engine, and is then loaded locally:
+
+  mooch try --engine llamacpp file:<file.gguf>
+EOF
+}
+
+cmd_fetch() {
+    local repo="" quant="" url="" name="" parts="${MOOCH_FETCH_PARTS:-6}"
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --parts)   parts="${2:-6}"; shift 2 ;;
+            --parts=*) parts="${1#*=}"; shift ;;
+            --url)     url="${2:-}"; shift 2 ;;
+            --url=*)   url="${1#*=}"; shift ;;
+            --name)    name="${2:-}"; shift 2 ;;
+            --name=*)  name="${1#*=}"; shift ;;
+            -h|--help) fetch_usage; return 0 ;;
+            -*)        die "unknown option: $1 (see: mooch fetch --help)" ;;
+            *)         repo="$1"; shift ;;
+        esac
+    done
+    case "$parts" in ''|*[!0-9]*) die "--parts takes a whole number" ;; esac
+    { [ "$parts" -ge 1 ] && [ "$parts" -le 32 ]; } || die "--parts must be between 1 and 32"
+    [ -n "$url" ] || [ -n "$repo" ] || { fetch_usage; return 2; }
+    require_group
+    mkdir -p "$GGUF_LOCAL" 2>/dev/null || true
+
+    if [ -z "$url" ]; then
+        # "repo:quant" - the quant is whatever follows the LAST colon.
+        case "$repo" in
+            *:*) quant="${repo##*:}"; repo="${repo%:*}" ;;
+        esac
+        local files
+        files="$(curl -fsSL -m 30 "$HF_HOST/api/models/$repo" 2>/dev/null \
+                 | tr ',' '\n' | sed -n 's/.*"rfilename":"\([^"]*\.gguf\)".*/\1/p')"
+        [ -n "$files" ] || die "no .gguf in '$repo' (or that repository does not exist)"
+        if [ -n "$quant" ]; then
+            name="$(printf '%s\n' "$files" | grep -i -m1 -- "$quant" || true)"
+            [ -n "$name" ] || die "nothing matching '$quant' in $repo. It has:
+$(printf '%s\n' "$files" | sed 's/^/  /')"
+        else
+            name="$(printf '%s\n' "$files" | head -1)"
+        fi
+        url="$HF_HOST/$repo/resolve/main/$name"
+    fi
+    [ -n "$name" ] || name="$(basename "${url%%\?*}")"
+    local base; base="$(basename "$name")"
+    validate_ref "file:$base"
+
+    local dest="$GGUF_LOCAL/$base"
+    if [ -s "$dest" ]; then
+        printf 'already fetched: %s (%s)\n' "$base" "$(du -h "$dest" 2>/dev/null | cut -f1)"
+        printf 'run it:  mooch try file:%s\n' "$base"
+        return 0
+    fi
+
+    local size
+    size="$(curl -sIL -m 30 "$url" 2>/dev/null | awk 'BEGIN{IGNORECASE=1}/^content-length:/{v=$2} END{print v}' | tr -d '\r')"
+    case "$size" in ''|*[!0-9]*) die "could not read the size of $url" ;; esac
+    printf 'fetching %s  (%s, %s parts)\n' "$base" "$(echo "$size" | awk '{printf "%.2f GB", $1/1073741824}')" "$parts"
+
+    local tmp; tmp="$(mktemp -d "$GGUF_LOCAL/.fetch.XXXXXX")" || die "cannot write in $GGUF_LOCAL"
+    local chunk=$(( (size + parts - 1) / parts ))
+    local i=0 start end
+    while [ "$i" -lt "$parts" ]; do
+        start=$(( i * chunk )); end=$(( start + chunk - 1 ))
+        [ "$end" -ge "$size" ] && end=$(( size - 1 ))
+        [ "$start" -gt "$end" ] && break
+        # Each part is its own connection: that is the whole point. HTTP/1.1 on
+        # purpose - on a lossy route, h2's multiplexing makes it worse, and the
+        # CDN resets streams (measured: "HTTP/2 stream reset by server").
+        curl -fsSL --http1.1 --retry 3 --retry-delay 2 -m 3600 -r "$start-$end" "$url" -o "$tmp/part.$i" &
+        i=$(( i + 1 ))
+    done
+    wait
+
+    local n=0 got=0
+    while [ "$n" -lt "$i" ]; do
+        [ -s "$tmp/part.$n" ] || { rm -rf "$tmp"; die "part $n of $i did not arrive (network?)"; }
+        got=$(( got + $(stat -c %s "$tmp/part.$n") ))
+        n=$(( n + 1 ))
+    done
+    [ "$got" = "$size" ] || { rm -rf "$tmp"; die "size mismatch: got $got bytes, expected $size"; }
+
+    n=0; : > "$tmp/all"
+    while [ "$n" -lt "$i" ]; do cat "$tmp/part.$n" >> "$tmp/all"; rm -f "$tmp/part.$n"; n=$(( n + 1 )); done
+    mv "$tmp/all" "$dest" || { rm -rf "$tmp"; die "cannot move the file into $GGUF_LOCAL"; }
+    rm -rf "$tmp"
+    chmod 0664 "$dest" 2>/dev/null || true
+
+    printf 'done: %s (%s)\n' "$base" "$(du -h "$dest" | cut -f1)"
+    printf 'run it:  mooch try --engine llamacpp file:%s\n' "$base"
 }
 
 set_setting() {  # $1=KEY $2=VALUE  (rewrites the key in the shared settings.conf)
@@ -395,6 +527,11 @@ cmd_try() {
 
     R_REF="$ref"
     R_FAMILY="${ref%%/*}"; R_MODEL="${ref#*/}"; [ "$R_MODEL" = "$ref" ] && R_MODEL=""
+    # "file:<name>" -> a .gguf fetched into the shared folder (mooch fetch).
+    R_NAME= R_PATH=
+    case "$ref" in
+        file:*) R_NAME="${ref#file:}"; R_PATH="/data/gguf/$R_NAME" ;;
+    esac
     R_CONTEXT="$(read_key CONTEXT)"; R_KV="$(read_key KV)"; R_VISION="$(read_key VISION)"
     R_CONTEXT="${R_CONTEXT:-256k}"; R_KV="${R_KV:-q4_0}"; R_VISION="${R_VISION:-off}"
     R_STORE="/data"
@@ -430,7 +567,9 @@ cmd_try() {
     # reads "--context '256k KV=q4_0 VISION=off'" and refuses to start.)
     {
         echo "# Written by 'mooch try' - engine: $engine, model: $ref"
-        local k; for k in MODEL_ENV TUNING_ENV DEFAULT_ENV ENV_STORE; do
+        local k modelkey=MODEL_ENV
+        [ -n "$R_NAME" ] && modelkey=MODEL_ENV_LOCAL      # a fetched local .gguf
+        for k in $modelkey TUNING_ENV DEFAULT_ENV ENV_STORE; do
             render "$(engine_get "$engine" "$k")" | tr -s ' ' '\n'
             echo            # tr leaves no trailing newline: without this, two keys would glue
         done
@@ -484,6 +623,7 @@ case "${1:-help}" in
         echo "(what the remote agent may ask for: mooch status)"
         ;;
     rm)  shift; cmd_rm "${1:-}" ;;
+    fetch) shift; cmd_fetch "$@" ;;
     status)
         printf 'controller: '
         if curl -fsS -m3 "http://$HOST:$PORT/health" >/dev/null 2>&1; then echo "up"; else echo "DOWN"; fi

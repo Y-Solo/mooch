@@ -33,6 +33,11 @@ read_conf() {   # the model + tuning, from the shared models.conf
         esac
     done < "$CONF"
     [ -n "${REF:-}" ] || REF="${FAMILY:-}/${MODEL:-}"
+    # "file:<name>" -> a .gguf already in the shared folder (see: mooch fetch)
+    FNAME= FPATH=
+    case "${REF:-}" in
+        file:*) FNAME="${REF#file:}"; FPATH="/data/gguf/$FNAME" ;;
+    esac
 }
 
 desc() {   # $1 = engine, $2 = descriptor key
@@ -42,6 +47,7 @@ desc() {   # $1 = engine, $2 = descriptor key
 render() {  # fill {placeholders} - sed, so it works on any /bin/sh
     printf '%s' "$1" | sed \
         -e "s|{ref}|${REF:-}|g" -e "s|{family}|${FAMILY:-}|g" -e "s|{model}|${MODEL:-}|g" \
+        -e "s|{name}|${FNAME:-}|g" -e "s|{path}|${FPATH:-}|g" \
         -e "s|{context}|${CONTEXT:-}|g" -e "s|{kv}|${KV:-}|g" -e "s|{vision}|${VISION:-}|g" \
         -e "s|{store}|$STORE_IN|g" -e "s|{gguf}|$(desc "$ENGINE" SHARED_GGUF)|g"
 }
@@ -59,9 +65,10 @@ WORKDIR="$(desc "$ENGINE" WORKDIR)"
 CHILD=""
 
 build_env() {
-    local k v
+    local k v modelkey=MODEL_ENV
+    [ -n "${FNAME:-}" ] && modelkey=MODEL_ENV_LOCAL     # a fetched local .gguf
     ENVV=""
-    for k in MODEL_ENV TUNING_ENV DEFAULT_ENV ENV_STORE; do
+    for k in $modelkey TUNING_ENV DEFAULT_ENV ENV_STORE; do
         v="$(render "$(desc "$ENGINE" "$k")")"
         [ -n "$v" ] && ENVV="$ENVV $v"
     done

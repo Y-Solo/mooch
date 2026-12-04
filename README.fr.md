@@ -243,6 +243,21 @@ Chaque moteur range ses modèles dans **un volume partagé** (`/var/lib/mooch/da
 et un seul `mooch rm`. Les moteurs qui lisent du **GGUF** partagent en plus un dossier
 (`/var/lib/mooch/data/gguf`) : un `.gguf` posé là est visible de tous.
 
+### Quand un téléchargement rame
+
+Une seule connexion vers un CDN lointain est souvent plafonnée — parfois brutalement. Mesuré ici sur
+une route abîmée : **34 Ko/s sur un flux, 57 Mo/s sur six**, même fichier, même minute. `mooch fetch`
+télécharge un `.gguf` **en parallèle** dans le dossier partagé, et le moteur charge ensuite un fichier
+local — plus aucun réseau au chargement :
+
+```bash
+mooch fetch Qwen/Qwen2.5-0.5B-Instruct-GGUF:Q8_0     # 6 connexions par défaut
+mooch fetch ggml-org/models:stories15M --parts 12    # en demander plus
+mooch try --engine llamacpp file:qwen2.5-0.5b-instruct-q8_0.gguf
+```
+
+La taille est vérifiée avant de garder le fichier, et une seule copie sert tous les moteurs GGUF.
+
 ## Essayer un modèle dans ta propre session
 
 `mooch try` lance le moteur actif (Strata par défaut — voir *Les moteurs*) dans ta session, sur le même store et avec les mêmes réglages :
