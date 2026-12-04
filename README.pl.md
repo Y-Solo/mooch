@@ -15,13 +15,12 @@
 Komputer do gier to mały cud inżynierii. Spędza też większość życia przy 3 % obciążenia, czekając, aż
 w końcu będziesz mieć wolny czas.
 
-W międzyczasie wmawia się ci „komputer AI" — drugą, drogą maszynę, która robi *wyłącznie* wnioskowanie
-— albo miesięczny abonament, który wynajmuje ci kawałek cudzego centrum danych i po cichu liczy każdy
-token, który wpiszesz. Jedno i drugie kosztuje pieniądze. To drugie kosztuje nawet prąd podwójnie:
-raz, żeby trzymać bezczynną wieżę do gier włączoną, a raz, żeby trzymać maszynę, którą kupiłeś, bo
-pierwsza nic nie robiła.
+W międzyczasie proponuje się ci dwie drogie odpowiedzi: kupno „komputera AI" — drugiej, drogiej
+maszyny, która robi *wyłącznie* wnioskowanie — albo wynajem w abonamencie kawałka cudzego centrum
+danych, który liczy każdy token, który wpiszesz. Dwie dodatkowe faktury za moc, której potrzebujesz
+tylko od czasu do czasu.
 
-To było na opak.
+To odwrotnie, niż być powinno. Drogą maszynę masz już pod biurkiem — wyłączoną.
 
 Drogą część już masz. Nowoczesny GPU to dokładnie ten sprzęt, którego chce mały model językowy. Więc
 zamiast kupować nowe pudełko: **pozwól temu, które masz, pracować, gdy go nie używasz**:
@@ -42,7 +41,9 @@ językowy, nigdy nie zostawia okruszków na blacie i płaci ci w zaoszczędzonyc
 - Budzi komputer na żądanie pakietem Wake-on-LAN — przez resztę czasu pozostaje **wyłączony**.
 - **Schodzi na bok w momencie, gdy człowiek się zaloguje.** Granie i obsługa AI nie dzielą GPU z
   gracją; ten wie, gdzie jego miejsce.
-- **Wyłącza się sam, gdy jest bezczynny.** Żaden demon podgrzewający ci biuro o drugiej w nocy.
+- **Wyłącza się sam, gdy jest bezczynny.** Jeśli został obudzony do obsługi żądania i nikt się nie
+  zalogował, po pewnym czasie sam się wyłącza — żaden demon po cichu nie podgrzewa ci biura o drugiej
+  w nocy.
 - **Nic nie opuszcza twojego domu.** Bez chmury, bez konta, bez klucza API, nikt nie liczy twoich
   tokenów.
 - Instalacja wymaga `root` raz. Używanie — wybór modeli, sprawdzanie stanu, odinstalowanie — nie
@@ -73,9 +74,10 @@ Postaw na tym pudełku agenta, a stanie się po cichu pożyteczne: jedna komenda
 Agent** w kontenerze LXC (skrypt pomocniczy utrzymywany przez społeczność, poniżej), i masz
 asystenta, który jest zawsze — w cenie żarówki.
 
-To maleńkie pudełko nie uruchomi poważnego modelu i nie powinno próbować. Tu wkracza MOOCH: mały,
-zawsze włączony agent **budzi komputer do gier tylko wtedy, gdy potrzebny jest prawdziwy model**,
-odbiera odpowiedź, a duża maszyna natychmiast wraca do snu.
+To maleńkie pudełko nie uruchomi poważnego modelu i nie powinno próbować. Tu wkracza MOOCH: agent
+prosi o swój lokalny model, nie dostaje odpowiedzi, a mały kawałek MOOCH na zawsze włączonej maszynie
+budzi komputer do gier magicznym pakietem. Żądanie przechodzi, odpowiedź wraca, a duża maszyna
+natychmiast wraca do snu.
 
 Dwie maszyny, każda robi to, w czym jest dobra:
 
@@ -86,9 +88,14 @@ Rezultat: dom, którego dolny poziom zużycia zostaje tam, gdzie go ustawiłeś 
 który pracuje, gdy na to zasługuje, a nie dlatego, że zostawienie go włączonego było najwygodniejsze.
 
 ```bash
-# Na twoim hoscie Proxmox — jedna komenda, skrypt utrzymywany przez spolecznosc:
+# Na twoim hoście Proxmox:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
+
+To skrypt pomocniczy od społeczności z [community-scripts.org](https://community-scripts.org/scripts/hermesagent):
+jedna komenda, a uruchamia mały, nieuprzywilejowany kontener **Debian 13** LXC na Proxmox VE z Hermes
+Agent w środku. Należy do tamtego projektu, nie do MOOCH, a komenda podąża za jego gałęzią `main` —
+zajrzyj na jego stronę, by poznać wersję i zasoby, które faktycznie dostaniesz.
 
 Następnie skieruj lokalny model tego agenta na MOOCH (zobacz przewodnik *Local Models* Hermes Agent).
 
@@ -109,8 +116,9 @@ pracuje na czarno — ale pracuje *dla ciebie*.
 
 ## Szybki start
 
-Potrzebujesz maszyny z Linuksem, w miarę świeżym podmanem i zgodnym GPU (zobacz *Wymagania*). Na
-świeżej maszynie:
+Potrzebujesz maszyny z Linuksem, w miarę świeżym podmanem i zgodnym GPU. Zostało to przetestowane
+tylko na **Fedora Atomic „Bluefin"** — zobacz *Wymagania*, by poznać uczciwą wersję tego twierdzenia.
+Na świeżej maszynie:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
@@ -130,10 +138,16 @@ Instalator wyjaśnia każdy krok po drodze, sprawdza twój sprzęt i — na koń
 mini-PC**, aby sam nauczył się rozmawiać z tą maszyną. Żadnych plików konfiguracyjnych do pisania
 ręcznie.
 
-Potem wybierz model. Dowolny. Bez roota, bez edycji, bez listy „zatwierdzonych" opcji:
+> **Jedyny prawdziwy haczyk.** Ten ostatni krok wykonuje *sam agent*, więc w tym momencie agent musi
+> działać i myśleć — a to oznacza, że wciąż potrzebuje modelu w chmurze, bo lokalnego jeszcze nie ma.
+> To ten mały kompromis w projekcie: model w chmurze raz, by przedstawić lokalny. Przetestowano to z
+> **DeepSeek Flash**; ChatGPT, Gemini albo Claude powinny działać równie dobrze. Gdy MOOCH już działa,
+> przełącz agenta i zostaje na twoim sprzęcie.
+
+Potem wybierz model **na komputerze do gier** — dowolny, bez roota i bez niczego do edycji:
 
 ```bash
-mooch pull inkling-2-mini/SQ-10
+mooch pull inkling-2-mini/SQ-10        # uruchom NA komputerze do gier
 ```
 
 To cały rytuał.
@@ -155,13 +169,20 @@ twojego katalogu domowego i systemu; mały kontroler pilnuje twojego logowania i
 w którym się logujesz. Odcięcie odbywa się przez zwykły plik, nie przez socket — najmniejsza możliwa
 powierzchnia.
 
-Jeśli chcesz szczegóły, wszystkie są w tym repozytorium: architektura, kontrakt API, model
-bezpieczeństwa i uzasadnienie każdej decyzji.
+**Jak się z nim rozmawia.** API jest to API OpenAI — `POST /v1/chat/completions`, `POST /v1/responses`,
+`GET /v1/models`, ze streamingiem włącznie — plus Anthropic `POST /v1/messages`. Każdy klient, w którym
+możesz ustawić adres bazowy, zadziała; nazwa modelu jest do wyboru, a klucz to ten, który
+skonfigurowałeś (albo cokolwiek, jeśli nie ustawiłeś żadnego). To jednak *nie* jest pełny zamiennik
+OpenAI: żadnych embeddings, żadnego generowania obrazów, żadnego audio. A adres klienta musi być na
+liście dozwolonych, jak wszystko inne.
+
+Jeśli chcesz szczegóły, wszystkie są w tym repozytorium: model bezpieczeństwa
+([SECURITY.md](SECURITY.md)), notatki o kompatybilności ([docs/COMPAT.md](docs/COMPAT.md)),
+uzasadnienie projektu ([PUBLISHING.md](PUBLISHING.md)) i sam instalator, który wyjaśnia każdy krok.
 
 ## Wybór modeli
 
-Celowo **nie ma katalogu do utrzymywania ani dołączonego modelu**. Bierz to, co udźwignie twój sprzęt
-i twoja ciekawość:
+Bierz to, co udźwignie twój sprzęt i twoja ciekawość:
 
 ```bash
 mooch pull qwen/IQ3_XXS          # pobierz i przelacz
@@ -170,7 +191,8 @@ mooch current                    # co jest zaladowane
 mooch ls                         # co pobrales
 ```
 
-Modele pobierają się przy pierwszym starcie. Przełączenie działa bez restartu i bez roota.
+Uruchom je na komputerze do gier: to maszyna, która trzyma modele. Pobierają się przy pierwszym
+starcie, a przełączenie działa bez restartu i bez roota.
 
 ## Ustawienia (bez roota, bez restartu)
 

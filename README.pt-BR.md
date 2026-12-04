@@ -15,13 +15,12 @@
 Um PC gamer é um pequeno milagre da engenharia. Ele também passa a maior parte da vida a 3 % de
 carga, esperando você ter tempo livre.
 
-Enquanto isso, estão te vendendo um «PC de IA» — uma segunda máquina cara que faz *só* inferência —
-ou uma assinatura mensal que aluga um pedaço do data center de outra pessoa e, em silêncio, conta
-cada token que você digita. Os dois custam dinheiro. O segundo ainda custa energia duas vezes: uma
-para manter seu gabinete de jogos ligado sem fazer nada e outra para manter a máquina que você
-comprou porque a primeira não fazia nada.
+Enquanto isso, duas respostas caras estão sendo oferecidas a você: comprar um «PC de IA» — uma
+segunda máquina que faz *só* inferência — ou alugar, por assinatura, um pedaço do data center de
+outra pessoa que cobra por cada token que você digita. Duas contas a mais, para uma capacidade de
+que você precisa só de vez em quando.
 
-Isso estava de cabeça para baixo.
+Isso é o inverso do bom senso: a máquina cara já está aí, embaixo da sua mesa, desligada.
 
 Você já tem a parte cara. Uma GPU moderna é exatamente o hardware que um modelo de linguagem pequeno
 quer. Então, em vez de comprar outra caixa, **deixe a que você já tem trabalhar enquanto você não a
@@ -43,7 +42,8 @@ linguagem, nunca deixa migalhas no balcão e te paga em assinaturas economizadas
 - Acorda o PC sob demanda com um pacote Wake-on-LAN — no resto do tempo ele fica **desligado**.
 - **Sai de cena no instante em que um humano faz login.** Jogar e servir uma IA não dividem uma GPU
   com elegância; esta sabe o seu lugar.
-- **Desliga-se sozinho quando fica ocioso.** Nada de um daemon esquentando seu escritório às 2 da
+- **Desliga-se sozinho quando fica ocioso.** Se foi acordado para uma requisição e ninguém fez
+  login, ele se desliga de novo após um tempo — nada de um daemon esquentando seu escritório às 2 da
   manhã.
 - **Nada sai da sua casa.** Sem nuvem, sem conta, sem chave de API, ninguém contando seus tokens.
 - Instalar exige `root` uma vez. Usar — escolher modelos, ver o status, desinstalar — não exige
@@ -75,8 +75,9 @@ LXC (helper mantido pela comunidade, abaixo), e você passa a ter um assistente 
 preço de uma lâmpada.
 
 Essa caixinha não consegue rodar um modelo sério, e não deveria tentar. É aí que o MOOCH entra: o
-pequeno agente sempre ligado **acorda o PC gamer só quando um modelo de verdade é necessário**,
-obtém a resposta e a máquina grande volta a dormir na mesma hora.
+agente pede o seu modelo local, não obtém resposta, e um pequeno pedaço do MOOCH na máquina sempre
+ligada acorda o PC gamer com um pacote mágico. A requisição passa, a resposta volta, e a máquina
+grande volta a dormir na mesma hora.
 
 Duas máquinas, cada uma fazendo o que faz bem:
 
@@ -87,9 +88,14 @@ O resultado é uma casa cujo piso de consumo fica onde você o colocou — e uma
 funciona quando merece, não porque deixá-la ligada era o caminho mais fácil.
 
 ```bash
-# No seu host Proxmox — um comando, helper mantido pela comunidade:
+# No seu host Proxmox:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
+
+Esse é o helper da comunidade do [community-scripts.org](https://community-scripts.org/scripts/hermesagent):
+um comando, e ele sobe um pequeno LXC **Debian 13** sem privilégios no Proxmox VE com o Hermes Agent
+dentro. Ele pertence àquele projeto, não ao MOOCH, e o comando segue a sua branch `main` — veja a
+página dele para a versão e os recursos que você vai realmente obter.
 
 Depois aponte o modelo local desse agente para o MOOCH (veja o guia *Local Models* do Hermes Agent).
 
@@ -111,8 +117,9 @@ estar fazendo bico — mas está fazendo bico *para você*.
 
 ## Início rápido
 
-Precisa de uma máquina Linux com um podman recente e uma GPU compatível (veja *Requisitos*). Numa
-máquina nova:
+Precisa de uma máquina Linux com um podman recente e uma GPU compatível. Ele só foi testado no
+**Fedora Atomic «Bluefin»** — veja *Requisitos* para a versão honesta dessa afirmação. Numa máquina
+nova:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
@@ -132,10 +139,17 @@ pequeno **prompt que você pode colar no Hermes Agent que você mesmo hospeda no
 ligado**, para que ele aprenda sozinho a falar com esta máquina. Sem arquivos de configuração para
 escrever à mão.
 
-Depois escolha um modelo. Qualquer um. Sem root, sem editar nada, sem lista de opções «aprovadas»:
+> **A única ressalva honesta.** Esse último passo é feito *pelo próprio agente*, então o agente
+> precisa estar no ar e pensando — o que significa que ele ainda precisa de um modelo na nuvem
+> nesse momento, porque ainda não existe um local. É o pequeno compromisso do projeto: um modelo na
+> nuvem uma vez, para apresentar o modelo local. Foi testado com o **DeepSeek Flash**; ChatGPT,
+> Gemini ou Claude devem funcionar igualmente bem. Quando o MOOCH estiver rodando, mude o agente para
+> ele e ele fica no seu hardware.
+
+Depois escolha um modelo, **no PC gamer** — qualquer um, sem root e sem editar nada:
 
 ```bash
-mooch pull inkling-2-mini/SQ-10
+mooch pull inkling-2-mini/SQ-10        # executar NO PC gamer
 ```
 
 Esse é todo o ritual.
@@ -157,13 +171,20 @@ acesso à sua pasta pessoal nem ao seu sistema; um pequeno controlador vigia o s
 IA no momento em que você entra. O corte usa um simples arquivo, não um socket — a menor superfície
 possível.
 
-Se quiser os detalhes, estão todos neste repositório: a arquitetura, o contrato da API, o modelo de
-segurança e o raciocínio por trás de cada decisão.
+**Falando com ele.** A API é a da OpenAI — `POST /v1/chat/completions`, `POST /v1/responses`,
+`GET /v1/models`, com streaming — mais a `POST /v1/messages` da Anthropic. Qualquer cliente onde
+você possa definir uma URL base vai funcionar; o nome do modelo é você quem escolhe, e a chave é a
+que você configurou (ou qualquer coisa, se você não definiu nenhuma). Ele *não* é um substituto
+completo da OpenAI: sem embeddings, sem geração de imagens, sem áudio. E o endereço do cliente
+precisa estar na allowlist, como todo o resto.
+
+Se quiser os detalhes, estão todos neste repositório: o modelo de segurança
+([SECURITY.md](SECURITY.md)), as notas de compatibilidade ([docs/COMPAT.md](docs/COMPAT.md)), o
+raciocínio de design ([PUBLISHING.md](PUBLISHING.md)) e o próprio instalador, que explica cada passo.
 
 ## Escolher modelos
 
-Não há, de propósito, **nenhum catálogo a manter e nenhum modelo incluído**. Pegue o que seu
-hardware e sua curiosidade aguentarem:
+Pegue o que o seu hardware e a sua curiosidade aguentarem:
 
 ```bash
 mooch pull qwen/IQ3_XXS          # baixar e trocar
@@ -172,7 +193,8 @@ mooch current                    # o que está carregado
 mooch ls                         # o que você já baixou
 ```
 
-Os modelos são baixados no primeiro start. A troca tem efeito sem reiniciar e sem root.
+Rode-os no PC gamer: é a máquina que guarda os modelos. Eles são baixados no primeiro start, e a
+troca tem efeito sem reiniciar e sem root.
 
 ## Ajustes (sem root, sem reiniciar)
 

@@ -15,13 +15,11 @@
 Een gaming-pc is een klein wonder van techniek. Hij brengt ook het grootste deel van zijn leven door
 op 3 % belasting, wachtend tot jij eindelijk vrije tijd hebt.
 
-Ondertussen verkoopt men je een "AI-pc" — een tweede, dure machine die *alleen* inferentie doet — of
-een maandabonnement dat je een stukje van andermans datacenter verhuurt en stilletjes elke token
-meetelt die je typt. Beide kosten geld. Het tweede kost zelfs twee keer stroom: één keer om je
-spelcomputer ongebruikt te laten draaien, en één keer om de machine te laten draaien die je kocht
-omdat de eerste niets deed.
+Ondertussen krijg je twee dure antwoorden voorgeschoteld: koop een "AI-pc" — een tweede machine die
+*alleen* inferentie doet — of huur per abonnement een stukje van andermans datacenter, dat elke token
+die je typt meetelt. Twee extra rekeningen, voor capaciteit die je maar af en toe nodig hebt.
 
-Dat stond op zijn kop.
+Dat is de verkeerde kant op. De dure machine staat al onder je bureau, uitgeschakeld.
 
 Het dure deel heb je al. Een moderne GPU is precies de hardware die een klein taalmodel wil. Dus in
 plaats van een nieuwe doos te kopen: **laat de doos die je hebt werken terwijl jij hem niet
@@ -44,8 +42,9 @@ abonnementen.
 - Maakt de pc op verzoek wakker met een Wake-on-LAN-pakket — de rest van de tijd blijft hij **uit**.
 - **Gaat opzij op het moment dat een mens inlogt.** Gamen en een AI bedienen delen niet sierlijk één
   GPU; deze kent zijn plaats.
-- **Schakelt zichzelf uit bij inactiviteit.** Geen daemon die 's nachts om twee uur je kantoor
-  verwarmt.
+- **Schakelt zichzelf uit bij inactiviteit.** Als hij voor een verzoek wakker is gemaakt en er is
+  niemand ingelogd, schakelt hij zichzelf na een vertraging weer uit — geen daemon die 's nachts om
+  twee uur je kantoor stilletjes verwarmt.
 - **Niets verlaat je huis.** Geen cloud, geen account, geen API-sleutel, niemand die je tokens telt.
 - Installeren vereist één keer `root`. Gebruiken — modellen kiezen, status bekijken, verwijderen —
   vereist helemaal **geen** `root`.
@@ -76,8 +75,9 @@ LXC (door de community onderhouden helper, hieronder), en je hebt een assistent 
 voor de prijs van een gloeilamp.
 
 Dat kleine doosje kan geen serieus model draaien, en dat moet het ook niet proberen. Hier komt MOOCH
-in beeld: de kleine, altijd aanwezige agent **maakt de gaming-pc alleen wakker als er echt een model
-nodig is**, haalt het antwoord op, en de grote machine gaat meteen weer slapen.
+in beeld: de agent vraagt om zijn lokale model, krijgt geen antwoord, en een klein stukje MOOCH op de
+machine die altijd aan staat wekt de gaming-pc met een magic packet. Het verzoek gaat door, het
+antwoord komt terug, en de grote machine gaat meteen weer slapen.
 
 Twee machines, elk doen waar ze goed in zijn:
 
@@ -89,9 +89,14 @@ GPU van 400 watt die draait wanneer hij zijn kost verdient, niet omdat aan laten
 weg was.
 
 ```bash
-# Op je Proxmox-host — één commando, door de community onderhouden helper:
+# Op je Proxmox-host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
+
+Dat is de community-helper van [community-scripts.org](https://community-scripts.org/scripts/hermesagent):
+één commando, en hij zet een kleine, onbevoorrechte **Debian 13** LXC op Proxmox VE op met Hermes
+Agent erin. Hij hoort bij dat project, niet bij MOOCH, en het commando volgt zijn `main`-branch — zie
+zijn pagina voor de versie en de resources die je echt krijgt.
 
 Wijs daarna het lokale model van die agent naar MOOCH (zie de *Local Models*-gids van Hermes Agent).
 
@@ -113,8 +118,9 @@ misschien zwart — maar hij werkt *voor jou*.
 
 ## Snelstart
 
-Je hebt een Linux-machine nodig met een recente podman en een geschikte GPU (zie *Vereisten*). Op een
-schone machine:
+Je hebt een Linux-machine nodig met een recente podman en een geschikte GPU. Hij is alleen getest op
+**Fedora Atomic "Bluefin"** — zie *Vereisten* voor de eerlijke versie van die bewering. Op een schone
+machine:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
@@ -131,14 +137,20 @@ sudo ./install.sh
 
 De installer legt elke stap onderweg uit, controleert je hardware en print aan het eind een kleine
 **prompt die je kunt plakken in de Hermes Agent die je zelf host op je altijd aanwezige mini-pc**,
-zodat hij vanzelf leert met deze machine te praten. Geen configuratiebestanden om met de hand te
+zodat hij vanzelf leert met deze machine te praten. Geen configuratiebestanden om met de hand
 schrijven.
 
-Kies daarna een model. Elk model. Geen root, geen aanpassingen, geen lijst met "goedgekeurde"
-opties:
+> **De ene eerlijke adder onder het gras.** Die laatste stap wordt *door de agent zelf* uitgevoerd,
+> dus de agent moet op dat moment draaien en denken — wat betekent dat hij dan nog een cloudmodel
+> nodig heeft, want er is nog geen lokaal model. Dat is het kleine compromis in het ontwerp: één keer
+> een cloudmodel, om het lokale model te introduceren. Het is getest met **DeepSeek Flash**; ChatGPT,
+> Gemini of Claude zouden net zo goed moeten werken. Zodra MOOCH draait, schakel je de agent over en
+> blijft hij op jouw hardware.
+
+Kies daarna een model, **op de gaming-pc** — elk model, zonder root en zonder iets aan te passen:
 
 ```bash
-mooch pull inkling-2-mini/SQ-10
+mooch pull inkling-2-mini/SQ-10        # uitvoeren OP de gaming-pc
 ```
 
 Dat is het hele ritueel.
@@ -160,13 +172,20 @@ zonder toegang tot je home of je systeem; een kleine controller houdt je login i
 AI uit op het moment dat je inlogt. Het afsnijden gebeurt via een gewoon bestand, niet via een
 socket — het kleinst mogelijke oppervlak.
 
-Wil je de details? Ze staan allemaal in deze repository: de architectuur, het API-contract, het
-beveiligingsmodel en de reden achter elke beslissing.
+**Hoe je ermee praat.** De API is de OpenAI-API — `POST /v1/chat/completions`, `POST /v1/responses`,
+`GET /v1/models`, streaming inbegrepen — plus Anthropic's `POST /v1/messages`. Elke client waarin je
+een basis-URL kunt instellen werkt; de modelnaam kies je zelf, en de sleutel is degene die je hebt
+geconfigureerd (of zomaar iets, als je er geen hebt ingesteld). Het is *geen* volledige vervanging
+van OpenAI: geen embeddings, geen beeldgeneratie, geen audio. En het adres van de client moet in de
+allowlist staan, net als al het andere.
+
+Wil je de details? Ze staan allemaal in deze repository: het beveiligingsmodel
+([SECURITY.md](SECURITY.md)), de compatibiliteitsnotities ([docs/COMPAT.md](docs/COMPAT.md)), de
+ontwerpredeneringen ([PUBLISHING.md](PUBLISHING.md)) en de installer zelf, die elke stap uitlegt.
 
 ## Modellen kiezen
 
-Er is bewust **geen catalogus te onderhouden en geen model meegeleverd**. Neem wat je hardware en je
-nieuwsgierigheid aankunnen:
+Neem wat je hardware en je nieuwsgierigheid aankunnen:
 
 ```bash
 mooch pull qwen/IQ3_XXS          # downloaden en wisselen
@@ -175,7 +194,8 @@ mooch current                    # wat er geladen is
 mooch ls                         # wat je hebt gedownload
 ```
 
-Modellen worden bij de eerste start gedownload. Wisselen werkt zonder herstart en zonder root.
+Draai ze op de gaming-pc: dat is de machine die de modellen bewaart. Ze worden bij de eerste start
+gedownload, en wisselen werkt zonder herstart en zonder root.
 
 ## Instellingen (geen root, geen herstart)
 

@@ -15,13 +15,12 @@
 Ein Gaming-PC ist ein kleines Wunder der Ingenieurskunst. Er verbringt außerdem den Großteil
 seines Lebens bei 3 % Auslastung und wartet darauf, dass du endlich Freizeit hast.
 
-Derweil verkauft man dir einen „KI-PC" — eine zweite, teure Maschine, die *nur* Inferenz macht —
-oder ein Monatsabo, das dir ein Stück vom Rechenzentrum eines anderen vermietet und dabei leise
-jeden Token mitzählt, den du tippst. Beides kostet Geld. Das Zweite kostet sogar zweimal Strom:
-einmal, um deinen Spielrechner im Leerlauf laufen zu lassen, und einmal, um die Maschine zu
-betreiben, die du gekauft hast, weil die erste nichts tat.
+Derweil bietet man dir zwei teure Antworten an: einen „KI-PC" kaufen — eine zweite Maschine, die
+*nur* Inferenz macht — oder per Abo ein Stück vom Rechenzentrum eines anderen mieten, das jeden
+Token mitzählt, den du tippst. Zwei zusätzliche Rechnungen, für Kapazität, die du nur ab und zu
+brauchst.
 
-Das war verkehrt herum.
+Das ist verkehrt herum. Die teure Maschine steht schon unter deinem Schreibtisch, ausgeschaltet.
 
 Den teuren Teil besitzt du schon. Eine moderne GPU ist genau die Hardware, die ein kleines
 Sprachmodell will. Statt also eine neue Kiste zu kaufen: **lass die Kiste, die du hast, arbeiten,
@@ -45,7 +44,9 @@ Abos.
 - Weckt den PC auf Anfrage per Wake-on-LAN-Paket — die übrige Zeit bleibt er **aus**.
 - **Tritt zur Seite, sobald ein Mensch sich anmeldet.** Spielen und eine KI bedienen teilen sich
   eine GPU nicht elegant; diese hier kennt ihren Platz.
-- **Schaltet sich bei Leerlauf selbst ab.** Kein Daemon, der nachts um zwei dein Büro wärmt.
+- **Schaltet sich bei Leerlauf selbst ab.** Wurde er für eine Anfrage geweckt und hat sich niemand
+  angemeldet, schaltet er sich nach einer Weile wieder aus — kein Daemon, der nachts um zwei leise
+  dein Büro wärmt.
 - **Nichts verlässt dein Zuhause.** Keine Cloud, kein Konto, kein API-Schlüssel, niemand zählt
   deine Tokens.
 - Die Installation braucht einmal `root`. Die Nutzung — Modelle wählen, Status prüfen,
@@ -77,9 +78,9 @@ Setz einen Agenten auf diese Kiste, und sie wird leise nützlich: ein Befehl sta
 Assistenten, der immer da ist — zum Preis einer Glühbirne.
 
 Diese winzige Kiste kann kein ernsthaftes Modell betreiben, und sie sollte es auch nicht versuchen.
-Hier kommt MOOCH ins Spiel: der kleine, immer laufende Agent **weckt den Gaming-PC nur, wenn ein
-echtes Modell gebraucht wird**, holt seine Antwort, und die große Maschine schläft sofort wieder
-ein.
+Hier kommt MOOCH ins Spiel: der Agent fragt nach seinem lokalen Modell, bekommt keine Antwort, und
+ein kleines Stück MOOCH auf der immer laufenden Kiste weckt den Gaming-PC per Magic Packet. Die
+Anfrage geht durch, die Antwort kommt zurück, und die große Maschine schläft sofort wieder ein.
 
 Zwei Maschinen, jede tut, was sie gut kann:
 
@@ -91,9 +92,14 @@ eine 400-Watt-GPU, die läuft, wenn sie sich ihren Unterhalt verdient, nicht wei
 bequemste Weg war.
 
 ```bash
-# Auf deinem Proxmox-Host — ein Befehl, community-gepflegtes Helfer-Skript:
+# Auf deinem Proxmox-Host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
 ```
+
+Das ist das community-gepflegte Helfer-Skript von [community-scripts.org](https://community-scripts.org/scripts/hermesagent):
+ein Befehl, und es startet einen kleinen, unprivilegierten **Debian 13**-LXC auf Proxmox VE mit
+Hermes Agent darin. Es gehört zu jenem Projekt, nicht zu MOOCH, und der Befehl folgt dessen
+`main`-Branch — sieh auf seiner Seite nach, welche Version und Ressourcen du tatsächlich bekommst.
 
 Richte dann das lokale Modell dieses Agenten auf MOOCH aus (siehe Hermes Agents *Local Models*).
 
@@ -115,8 +121,9 @@ Gaming-PC arbeitet vielleicht schwarz — aber er arbeitet *für dich*.
 
 ## Schnellstart
 
-Du brauchst eine Linux-Maschine mit einem aktuellen podman und einer passenden GPU (siehe
-*Voraussetzungen*). Auf einer frischen Maschine:
+Du brauchst eine Linux-Maschine mit einem aktuellen podman und einer passenden GPU. Es wurde nur
+auf **Fedora Atomic „Bluefin"** getestet — siehe *Voraussetzungen* für die ehrliche Version dieser
+Aussage. Auf einer frischen Maschine:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
@@ -136,10 +143,17 @@ Der Installer erklärt jeden Schritt unterwegs, prüft deine Hardware und gibt a
 selbst hostest** — damit er von allein lernt, mit dieser Maschine zu sprechen. Keine
 Konfigurationsdateien von Hand.
 
-Dann wähle ein Modell. Irgendeines. Ohne root, ohne Bearbeiten, ohne Liste „zugelassener" Optionen:
+> **Der eine ehrliche Haken.** Dieser letzte Schritt wird *vom Agenten selbst* ausgeführt, also muss
+> der Agent gerade laufen und denken — was bedeutet, dass er in diesem Moment noch ein Cloud-Modell
+> braucht, weil es noch kein lokales gibt. Das ist der kleine Kompromiss im Design: einmal ein
+> Cloud-Modell, um das lokale einzuführen. Getestet wurde mit **DeepSeek Flash**; ChatGPT, Gemini
+> oder Claude sollten genauso gut funktionieren. Sobald MOOCH läuft, stell den Agenten darauf um,
+> und er bleibt auf deiner Hardware.
+
+Dann wähle ein Modell, **auf dem Gaming-PC** — irgendeines, ohne root und ohne etwas zu bearbeiten:
 
 ```bash
-mooch pull inkling-2-mini/SQ-10
+mooch pull inkling-2-mini/SQ-10        # auf dem Gaming-PC ausführen
 ```
 
 Das ist der ganze Ritus.
@@ -161,13 +175,21 @@ ohne Zugriff auf dein Home oder dein System; ein kleiner Controller überwacht d
 schaltet die KI in dem Moment ab, in dem du dich anmeldest. Der Schnitt läuft über eine einfache
 Datei, nicht über einen Socket — die kleinstmögliche Angriffsfläche.
 
-Wenn du die Details willst: sie stehen alle in diesem Repository — die Architektur, der
-API-Vertrag, das Sicherheitsmodell und die Begründung hinter jeder Entscheidung.
+**Wie man mit ihm spricht.** Die API ist die von OpenAI — `POST /v1/chat/completions`,
+`POST /v1/responses`, `GET /v1/models`, Streaming inklusive — plus Anthropics `POST /v1/messages`.
+Jeder Client, bei dem du eine Basis-URL einstellen kannst, funktioniert; den Modellnamen wählst du,
+und der Schlüssel ist der, den du konfiguriert hast (oder irgendetwas, wenn du keinen gesetzt hast).
+Es ist *kein* vollständiger OpenAI-Ersatz: keine Embeddings, keine Bilderzeugung, kein Audio. Und
+die Adresse des Clients muss in der Allowlist stehen, wie alles andere.
+
+Wenn du die Details willst, stehen sie alle in diesem Repository: das Sicherheitsmodell
+([SECURITY.md](SECURITY.md)), die Kompatibilitätshinweise ([docs/COMPAT.md](docs/COMPAT.md)), die
+Design-Überlegungen ([PUBLISHING.md](PUBLISHING.md)) und der Installer selbst, der jeden Schritt
+erklärt.
 
 ## Modelle wählen
 
-Es gibt bewusst **keinen Katalog zu pflegen und kein mitgeliefertes Modell**. Nimm, was deine
-Hardware und deine Neugier tragen:
+Nimm, was deine Hardware und deine Neugier tragen:
 
 ```bash
 mooch pull qwen/IQ3_XXS          # herunterladen und umschalten
@@ -176,7 +198,8 @@ mooch current                    # was geladen ist
 mooch ls                         # was du geholt hast
 ```
 
-Modelle werden beim ersten Start heruntergeladen. Das Umschalten wirkt ohne Neustart und ohne root.
+Lauf sie auf dem Gaming-PC: er ist die Maschine, die die Modelle hält. Sie werden beim ersten Start
+heruntergeladen, und das Umschalten wirkt ohne Neustart und ohne root.
 
 ## Einstellungen (ohne root, ohne Neustart)
 
