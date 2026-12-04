@@ -1,0 +1,41 @@
+# Compatibility
+
+## Tested target
+
+**Fedora Atomic "Bluefin"** — a **bootc**-based immutable image, GNOME/Wayland.
+This is the only distribution the project has actually been validated on.
+
+Other distributions are **expected** to work (everything lives in containers and out of
+`/usr`), but they are **not validated**. Reports welcome.
+
+## Requirements
+
+| Requirement | Why | Notes |
+|---|---|---|
+| **podman ≥ 4.4** | Quadlet (systemd generator) | ≥ 5.0 recommended |
+| **Quadlet** | turns `*.container` files into user services | in podman since 4.4 |
+| `newuidmap` (**uidmap**) | rootless user namespaces | usually preinstalled |
+| `pasta` **or** `slirp4netns` | rootless container networking | pasta is the modern default |
+| `fuse-overlayfs` | rootless image storage (optional) | not needed with a kernel ≥ 5.11 |
+| **NVIDIA Container Toolkit** + CDI | GPU access (`nvidia-ctk cdi generate`) | NVIDIA only |
+| NVIDIA driver ≥ 580 (cuda13) or 575–579 (cuda12) | engine compatibility | see Strata docs |
+
+The installer **detects** these and prints the exact command for your distro if one is missing.
+
+## Rough support matrix
+
+| Family | Distributions | Notes |
+|---|---|---|
+| Immutable / Atomic | Fedora Atomic, **Bluefin**, Bazzite, uBlue, openSUSE MicroOS | native (rootless); install to `~/.local`, no layering |
+| Rolling | Arch, openSUSE Tumbleweed, Fedora | recent podman provided |
+| LTS | Debian/Ubuntu LTS, RHEL | ✅, but **podman ≥ 4.4** may need backports/upgrade |
+
+Immutable systems: if `podman` is present, nothing else needs layering — the CLI/GUI go to
+`~/.local` and the only root-owned file is the privileged helper in `/usr/local`.
+
+## Update-robustness
+
+- Nothing is written to `/usr` except the helper in `/usr/local`; nothing to `/etc` except the
+  single polkit rule → survives `rpm-ostree`, `bootc`, `apt`, `pacman` upgrades.
+- Container images are pinned by tag.
+- The installer is **idempotent**: re-run it after any major upgrade to re-verify.
