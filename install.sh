@@ -443,7 +443,7 @@ ensure_share() {
             chmod 0664 "$SHARED_DIR/known.list" 2>/dev/null || true
         fi
     fi
-    # Runtime settings (editable without root; --idle-timeout lands here).
+    # Runtime settings (editable without root; the install-time answer lands here).
     if [ ! -e "$SHARED_DIR/settings.conf" ]; then
         run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/settings.conf" "$SHARED_DIR/settings.conf"
     fi
