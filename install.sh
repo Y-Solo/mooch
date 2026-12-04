@@ -572,6 +572,20 @@ apply_setting() {  # $1=KEY $2=VALUE  (idempotent rewrite of one key)
     chmod 0664 "$file" 2>/dev/null || true
 }
 
+# Set the active model in models.conf from a "<family>/<model>" reference.
+# Used for the engine's DEFAULT_MODEL, so a fresh install never starts on a
+# reference the chosen engine cannot resolve.
+set_model_ref() {  # $1 = the reference
+    local ref="$1" fam mod f tmp
+    f="$SHARED_DIR/models.conf"
+    [ -e "$f" ] || return 0
+    fam="${ref%%/*}"; mod="${ref#*/}"; [ "$mod" = "$ref" ] && mod=""
+    tmp="$(mktemp)"
+    grep -vE '^(REF|FAMILY|MODEL)=' "$f" > "$tmp" 2>/dev/null || true
+    { cat "$tmp"; printf 'REF=%s\nFAMILY=%s\nMODEL=%s\n' "$ref" "$fam" "$mod"; } > "$f"
+    rm -f "$tmp"
+}
+
 ask_settings() {
     # Ask the one install-time question. Works even with "curl | bash" thanks to
     # /dev/tty; falls back to the current/default value when there is no terminal.
@@ -610,6 +624,14 @@ ensure_share() {
     run install -d -m 2770 -o "$LLM_USER" -g "$LLM_GROUP" "$SHARED_DIR"
     if [ ! -e "$SHARED_DIR/models.conf" ]; then
         run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/models.conf" "$SHARED_DIR/models.conf"
+        # The shipped default model belongs to the default engine (strata). On any
+        # other engine that reference is refused, so start from the engine's own
+        # DEFAULT_MODEL when it declares one.
+        local dmodel; dmodel="$(engine_get DEFAULT_MODEL)"
+        if [ -n "$dmodel" ]; then
+            run set_model_ref "$dmodel"
+            ok "default model for ${ENGINE}: ${dmodel}"
+        fi
     fi
     # Created here (owned by the service account, group-writable) so that both the
     # controller and the human can append to it.
