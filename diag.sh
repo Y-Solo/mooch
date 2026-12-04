@@ -95,7 +95,7 @@ sec "10. Boot & runtime state"
 inf "default target: $(systemctl get-default)"
 [ -e "$SHARED/stop" ] && inf "stop flag PRESENT (LLM cut for this boot)" || inf "no stop flag (LLM allowed)"
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
-    H="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+    H="$(getent passwd "${SUDO_USER:-$(id -un)}" | cut -d: -f6 || true)"
     inf "human home perms: $(stat -c '%A %U' "$H" 2>/dev/null)"
 fi
 

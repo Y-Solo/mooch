@@ -101,7 +101,7 @@ cmd_rm() {  # $1 = a name from "mooch ls" (or family/model)
     [ "${#hits[@]}" -gt 0 ] || die "nothing in the store matches '$name' (see: mooch ls)"
     echo "About to delete:"
     printf '  %s\n' "${hits[@]}"
-    printf 'Frees %s. Confirm? [y/N] ' "$(du -sch "${hits[@]}" 2>/dev/null | tail -1 | cut -f1)"
+    printf 'Frees %s. Confirm? [y/N] ' "$(du -sch "${hits[@]}" 2>/dev/null | tail -1 | cut -f1 || true)"
     local a; read -r a || a=""
     case "$a" in
         y|Y|yes|YES) ;;
@@ -144,9 +144,9 @@ case "${1:-help}" in
     ls)
         printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)"
         if [ -d "$STORE_ROOT" ] && [ -n "$(ls -A "$STORE_ROOT" 2>/dev/null)" ]; then
-            echo "$STORE_ROOT — $(du -sh "$STORE_ROOT" 2>/dev/null | cut -f1) used:"
+            echo "$STORE_ROOT — $(du -sh "$STORE_ROOT" 2>/dev/null | cut -f1 || true) used:"
             for e in "$STORE_ROOT"/* "$STORE_ROOT"/*/*; do
-                [ -e "$e" ] && printf '  %-8s %s\n' "$(du -sh "$e" 2>/dev/null | cut -f1)" "${e#"$STORE_ROOT"/}"
+                [ -e "$e" ] && printf '  %-8s %s\n' "$(du -sh "$e" 2>/dev/null | cut -f1 || true)" "${e#"$STORE_ROOT"/}"
             done
         else
             echo "store: empty (the engine downloads on first start)"

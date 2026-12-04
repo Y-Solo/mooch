@@ -12,6 +12,13 @@
 # main() is called on the LAST line, so a truncated download executes nothing.
 # =============================================================================
 set -euo pipefail
+# A failure must never be silent: with -E the ERR trap applies inside functions
+# too, and $LINENO names the line that gave up. It is single-quoted (with double
+# quotes it would expand at definition time and report the trap's own line), and
+# it stays quiet inside a subshell, where bash fires ERR for the same failure a
+# second time.
+set -E
+trap 'rc=$?; if [ "$rc" != 0 ] && [ "${BASH_SUBSHELL:-0}" = 0 ]; then printf "\n!! stopped at line %s (exit %s).\n   Nothing is half-installed: re-running this installer is safe.\n" "$LINENO" "$rc" >&2; fi' ERR
 
 SELF="$(cd "$(dirname "$0")" && pwd)"
 VERSION="$(cat "$SELF/version" 2>/dev/null || echo unknown)"
@@ -171,7 +178,7 @@ pkg_hint() {  # pkg_hint <pkg...>
 podman_ok() {
     have podman || return 1
     local v maj min
-    v="$(podman --version 2>/dev/null | awk '{print $3}')"
+    v="$(podman --version 2>/dev/null | awk '{print $3}' || true)"
     maj="${v%%.*}"; min="${v#*.}"; min="${min%%.*}"
     [ "${maj:-0}" -gt 4 ] || { [ "${maj:-0}" -eq 4 ] && [ "${min:-0}" -ge 4 ]; }
 }
@@ -184,7 +191,7 @@ check_prereqs() {
     if ! podman_ok; then
         die "podman >= 4.4 is required (Quadlet). Found: $(podman --version). Upgrade podman (e.g. backports on LTS distros)."
     fi
-    ok "podman $(podman --version | awk '{print $3}')"
+    ok "podman $(podman --version 2>/dev/null | awk '{print $3}' || true)"
     have newuidmap || warn "newuidmap (uidmap) missing -> rootless podman may fail. Install: $(pkg_hint uidmap)"
     have fuse-overlayfs || warn "fuse-overlayfs missing (optional). Install: $(pkg_hint fuse-overlayfs)"
     if ! have pasta && ! have slirp4netns; then
@@ -197,7 +204,7 @@ detect_gpu() {
     log "Detecting GPU"
     local drv
     if have nvidia-smi && nvidia-smi -L >/dev/null 2>&1; then
-        drv="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ')"
+        drv="$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1 | tr -d ' ' || true)"
         drv_major="${drv%%.*}"
         if [ "${drv_major:-0}" -ge 580 ]; then
             STRATA_IMAGE="${STRATA_IMAGE:-ghcr.io/niko1221/strata:${STRATA_VER}-cuda13}"
@@ -227,9 +234,9 @@ detect_gpu() {
 
 # --- network detection (real IP + MAC for the remote prompt / WoL) -----------
 detect_network() {
-    IFACE="$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -1)"
-    [ -n "${IFACE:-}" ] || IFACE="$(ls /sys/class/net | grep -vE '^lo$' | head -1)"
-    PC_IP="$(ip -4 -o addr show dev "$IFACE" 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -1)"
+    IFACE="$(ip -o route get 1.1.1.1 2>/dev/null | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -1 || true)"
+    [ -n "${IFACE:-}" ] || IFACE="$(ls /sys/class/net | grep -vE '^lo$' | head -1 || true)"
+    PC_IP="$(ip -4 -o addr show dev "$IFACE" 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -1 || true)"
     PC_MAC="$(cat "/sys/class/net/${IFACE}/address" 2>/dev/null || echo '')"
     [ -n "${PC_MAC:-}" ] || die "could not read the MAC address of interface ${IFACE}"
     log "Network: interface=${IFACE} ip=${PC_IP:-?} mac=${PC_MAC}"
@@ -374,8 +381,13 @@ ask_settings() {
     # Ask the one install-time question. Works even with "curl | bash" thanks to
     # /dev/tty; falls back to the current/default value when there is no terminal.
     [ "$DRY_RUN" = 1 ] && return 0
-    local current default ans
-    current="$(sed -n 's/^IDLE_TIMEOUT=//p' "$SHARED_DIR/settings.conf" 2>/dev/null | head -1)"
+    local current="" default ans
+    # The settings file may not exist yet: on a first install it is created later,
+    # by ensure_share. Reading it through a pipeline means pipefail makes a missing
+    # file fatal, so check for it instead of letting sed decide.
+    if [ -e "$SHARED_DIR/settings.conf" ]; then
+        current="$(sed -n 's/^IDLE_TIMEOUT=//p' "$SHARED_DIR/settings.conf" 2>/dev/null | head -1 || true)"
+    fi
     default="${current:-60}"
     if [ -c /dev/tty ] && ( : < /dev/tty ) 2>/dev/null; then
         printf '\n  %sOne question:%s after how many seconds of inactivity (nobody\n' "$C_CYAN" "$C_OFF" > /dev/tty
@@ -437,7 +449,7 @@ install_user_tools() {
         warn "no SUDO_USER detected: skipping the per-user CLI/GUI"
         return 0
     fi
-    local home; home="$(getent passwd "$CALLER" | cut -d: -f6)"
+    local home; home="$(getent passwd "$CALLER" | cut -d: -f6 || true)"
     if [ -z "$home" ] || [ ! -d "$home" ]; then
         warn "home of '$CALLER' not found: skipping the per-user CLI/GUI"
         return 0
@@ -450,9 +462,10 @@ install_user_tools() {
 
 # --- read a few values from the shipped config (used for the prompt) ---------
 read_config() {
-    PROXY_PORT="$(sed -n 's/^PROXY_PORT=//p'    "$SELF/config/mooch.env" | head -1)"
-    IDLE_TIMEOUT="$(sed -n 's/^IDLE_TIMEOUT=//p' "$SELF/config/mooch.env" | head -1)"
-    CLIENT_API_KEY="$(sed -n 's/^CLIENT_API_KEY=//p' "$SELF/config/mooch.env" | head -1)"
+    [ -e "$SELF/config/mooch.env" ] || die "the package is incomplete: $SELF/config/mooch.env is missing"
+    PROXY_PORT="$(sed -n 's/^PROXY_PORT=//p'    "$SELF/config/mooch.env" | head -1 || true)"
+    IDLE_TIMEOUT="$(sed -n 's/^IDLE_TIMEOUT=//p' "$SELF/config/mooch.env" | head -1 || true)"
+    CLIENT_API_KEY="$(sed -n 's/^CLIENT_API_KEY=//p' "$SELF/config/mooch.env" | head -1 || true)"
     PROXY_PORT="${PROXY_PORT:-8081}"
     IDLE_TIMEOUT="${IDLE_TIMEOUT:-60}"
     log "API port ${PROXY_PORT}, idle timeout ${IDLE_TIMEOUT}s$( [ -n "$CLIENT_API_KEY" ] && echo ', token required')"
@@ -563,6 +576,8 @@ ${C_GREEN}  +-------------------------------------------------------------+${C_O
     mooch uninstall               remove MOOCH from this PC
 
   If your shell says "mooch: command not found", log out and back in.
+  You were also added to the "mooch" group, so you can manage models without
+  root — that too only takes effect after a re-login.
 
   Logs      : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
   Config    : ${CFG_DIR}/mooch.env
