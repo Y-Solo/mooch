@@ -380,7 +380,7 @@ build_images() {
     ENGINE_REF="$(resolve_engine_image)"
     if [ -z "$ENGINE_REF" ]; then
         # No prebuilt image: build the engine from its PINNED source, then wrap it.
-        local url ref df src bargs
+        local url ref df src
         url="$(engine_get BUILD_URL)"; ref="$(engine_get BUILD_REF)"
         df="$(engine_get BUILD_DOCKERFILE)"; df="${df:-Dockerfile}"
         [ -n "$url" ] || die "engine '$ENGINE' has neither IMAGE nor BUILD_URL in its descriptor"
@@ -390,10 +390,17 @@ build_images() {
             spin "fetching $url (${ref:-default branch})" \
                 as_llm git clone --depth 1 ${ref:+--branch "$ref"} "$url" "$src"
         fi
-        bargs="$(engine_get BUILD_ARGS)"
-        bargs="${bargs//\{cuda_arch\}/$CUDA_ARCH}"
+        # BUILD_ARGS is a LIST of build arguments: an engine may need several
+        # (CUDA_ARCHITECTURES, the commit it is built from, a base image...).
+        # Each becomes its OWN --build-arg, and {commit} is the commit we cloned.
+        local commit a; local -a bargs=()
+        commit="$(git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)"
+        for a in $(engine_get BUILD_ARGS); do
+            a="${a//\{cuda_arch\}/$CUDA_ARCH}"; a="${a//\{commit\}/$commit}"
+            bargs+=(--build-arg "$a")
+        done
         spin "building the '$ENGINE' engine image (it compiles the engine: this takes a while)" \
-            as_llm podman build -f "$src/$df" ${bargs:+--build-arg "$bargs"} \
+            as_llm podman build -f "$src/$df" "${bargs[@]+"${bargs[@]}"}" \
                 -t "localhost/engine-$ENGINE:latest" "$src"
         ENGINE_REF="localhost/engine-$ENGINE:latest"
     else

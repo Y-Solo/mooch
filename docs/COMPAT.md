@@ -59,6 +59,10 @@ supervisor. Adding an engine is dropping a file — no code change, no new syste
 `/usr`. The models of every engine live in one shared volume, and engines that read GGUF also share
 one folder (`/var/lib/mooch/data/gguf`).
 
-`strata` is the engine MOOCH is **tested** with. `polystrata` (built locally from a pinned ref) and
-`llamacpp` ship as descriptors but are **experimental**: they run the same way, they are simply not
-what the project exercises. Reports welcome.
+`strata` is the engine MOOCH is **tested** with. `llamacpp` and `polystrata` ship as descriptors but
+are **experimental**: they run the same way, they are simply not what the project exercises.
+
+`polystrata` has no prebuilt image, so the installer **compiles it from a pinned ref during the
+build** (`tools/docker/Dockerfile.src`, a CUDA 13 base): that is a one-time ~25-minute build, and it
+happens inside the image — nothing is installed on the host. Narrow the build to your own card by
+setting `CUDA_ARCHITECTURES` in its descriptor (86 = RTX 30, 89 = RTX 40, 120 = RTX 50).
