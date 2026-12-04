@@ -18,11 +18,7 @@ SHARED_DIR="/var/lib/mooch"
 ADMIN_BIN="/usr/local/bin/mooch-admin"
 ADMIN_LIB="/usr/local/lib/mooch"
 WOL_LINK="/etc/systemd/network/50-wol.link"
-POLKIT_RULES=(
-    /etc/polkit-1/rules.d/50-mooch.rules
-    /etc/polkit-1/rules.d/50-llm-headless.rules   # legacy name from older versions
-    /etc/polkit-1/rules.d/49-llm-poweroff.rules   # legacy name from older versions
-)
+POLKIT_RULE="/etc/polkit-1/rules.d/50-mooch.rules"
 
 die() { echo "ERR: $*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "run me with sudo"
@@ -50,7 +46,7 @@ rm -rf "$LLM_HOME" 2>/dev/null || true
 [ -n "$uid" ] && rm -rf "/run/user/$uid" 2>/dev/null || true
 
 echo "[uninstall] 4/4 cleaning up"
-for rule in "${POLKIT_RULES[@]}"; do rm -f "$rule"; done
+rm -f "$POLKIT_RULE"
 rm -f "$ADMIN_BIN"
 rm -rf "$ADMIN_LIB"
 rm -rf "$SHARED_DIR"
@@ -62,8 +58,7 @@ fi
 if [ "$CALLER" != root ]; then
     home="$(getent passwd "$CALLER" | cut -d: -f6)"
     if [ -n "$home" ]; then
-        rm -f "$home/.local/bin/mooch" "$home/.local/bin/mooch-panel" \
-              "$home/.local/share/applications/mooch.desktop"
+        rm -f "$home/.local/bin/mooch"
     fi
 fi
 gpasswd -d "$CALLER" "$LLM_GROUP" >/dev/null 2>&1 || true

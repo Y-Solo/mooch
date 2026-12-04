@@ -26,11 +26,9 @@ SHARED_DIR="/var/lib/mooch"
 # The engine's data store lives INSIDE the shared dir: one place for MOOCH data,
 # and the "mooch" group can list and delete models without root.
 DATA_DIR="$SHARED_DIR/data"
-LEGACY_DATA_DIR="$LLM_HOME/strata-data"
 CALLER="${SUDO_USER:-}"
 POLKIT_RULE_NAME="50-mooch.rules"
 POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
-LEGACY_POLKIT_RULE="/etc/polkit-1/rules.d/49-llm-poweroff.rules"
 
 STRATA_VER="0.2.20"
 STRATA_IMAGE=""             # chosen from the detected GPU unless --strata-image
@@ -336,8 +334,6 @@ install_polkit_rule() {
     if [ -d /etc/polkit-1/rules.d ]; then
         run install -m 0644 "$SELF/polkit/$POLKIT_RULE_NAME" "$POLKIT_RULE"
         ok "$POLKIT_RULE"
-        # Remove the legacy rule name if a previous version used it.
-        [ -e "$LEGACY_POLKIT_RULE" ] && run rm -f "$LEGACY_POLKIT_RULE" || true
     else
         warn "polkit not found on this system. Idle power-off needs a grant:"
         warn "  install polkit, or re-run with --poweroff-backend=none (no auto power-off)."
@@ -397,36 +393,6 @@ ask_settings() {
     ok "idle power-off after ${ans}s  (change later: mooch set idle <seconds>)"
 }
 
-# --- carry over a previous (differently-named) install ------------------------
-migrate_legacy() {
-    log "Checking for a previous install to carry over"
-    if [ -d /var/lib/llm-headless ] && [ ! -e "$SHARED_DIR" ]; then
-        run mv /var/lib/llm-headless "$SHARED_DIR"
-        ok "carried over /var/lib/llm-headless -> $SHARED_DIR"
-    fi
-    local oldcfg="$LLM_HOME/.config/llm-headless"
-    if [ -d "$oldcfg" ] && [ ! -e "$CFG_DIR" ]; then
-        run mv "$oldcfg" "$CFG_DIR"
-        ok "carried over the old config directory"
-    fi
-    run rm -f /usr/local/bin/llm-headless-admin
-    run rm -rf /usr/local/lib/llm-headless
-    run rm -f /etc/polkit-1/rules.d/50-llm-headless.rules
-    if [ -n "$CALLER" ] && [ "$CALLER" != root ]; then
-        local home; home="$(getent passwd "$CALLER" | cut -d: -f6)"
-        if [ -n "$home" ]; then
-            run rm -f "$home/.local/bin/llm-models" "$home/.local/bin/llm-headless" \
-                      "$home/.local/bin/llm-headless-panel" \
-                      "$home/.local/share/applications/llm-headless.desktop"
-        fi
-    fi
-    if getent group llm-headless >/dev/null 2>&1; then
-        run gpasswd -d "$CALLER" llm-headless 2>/dev/null || true
-        run groupdel llm-headless 2>/dev/null || true
-        ok "removed the old 'llm-headless' group"
-    fi
-}
-
 # --- shared control dir: lets the human user manage models with NO root -------
 ensure_share() {
     log "Shared control dir (models without root)"
@@ -438,20 +404,13 @@ ensure_share() {
     if [ ! -e "$SHARED_DIR/models.conf" ]; then
         run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/models.conf" "$SHARED_DIR/models.conf"
     fi
-    [ -e "$SHARED_DIR/known.list" ] || run touch "$SHARED_DIR/known.list"
-    run chgrp "$LLM_GROUP" "$SHARED_DIR/known.list" 2>/dev/null || true
-    run chmod 0664 "$SHARED_DIR/known.list" 2>/dev/null || true
-    # Seed the known list with the current model so the catalogue is never empty.
-    if [ "$DRY_RUN" = 0 ] && [ ! -s "$SHARED_DIR/known.list" ] && [ -r "$SHARED_DIR/models.conf" ]; then
-        fam="$(sed -n 's/^FAMILY=//p' "$SHARED_DIR/models.conf" | head -1)"
-        mod="$(sed -n 's/^MODEL=//p'  "$SHARED_DIR/models.conf" | head -1)"
-        if [ -n "$fam" ] && [ -n "$mod" ]; then
-            printf '%s\n' "$fam/$mod" > "$SHARED_DIR/known.list"
-            chgrp "$LLM_GROUP" "$SHARED_DIR/known.list" 2>/dev/null || true
-            chmod 0664 "$SHARED_DIR/known.list" 2>/dev/null || true
-        fi
-    fi
-    # Runtime settings (editable without root; the install-time answer lands here).
+    # Created here (owned by the service account, group-writable) so that both the
+    # controller and the human can append to it.
+    [ -e "$SHARED_DIR/known.list" ] || \
+        run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" /dev/null "$SHARED_DIR/known.list"
+    # Model store: inside the shared dir (mounted at /data) so the "mooch" group
+    # can list and delete models with no root.
+    run install -d -m 2770 -o "$LLM_USER" -g "$LLM_GROUP" "$DATA_DIR"
     if [ ! -e "$SHARED_DIR/settings.conf" ]; then
         run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/settings.conf" "$SHARED_DIR/settings.conf"
     fi
@@ -461,24 +420,6 @@ ensure_share() {
         apply_setting IDLE_TIMEOUT "$IDLE_TIMEOUT_ARG"
         ok "idle timeout set to ${IDLE_TIMEOUT_ARG}s"
     fi
-    # Model store. It lives inside the shared dir (mounted at /data in the
-    # container) so the "mooch" group can list and delete models with no root.
-    run install -d -m 2770 -o "$LLM_USER" -g "$LLM_GROUP" "$DATA_DIR"
-    if [ "$DRY_RUN" = 0 ] && [ -d "$LEGACY_DATA_DIR" ] && [ -z "$(ls -A "$DATA_DIR" 2>/dev/null)" ]; then
-        printf '    moving the model store into %s (one time)\n' "$DATA_DIR"
-        rmdir "$DATA_DIR" 2>/dev/null || true
-        mv "$LEGACY_DATA_DIR" "$DATA_DIR"
-    fi
-    # Keep it group-manageable — including anything the engine wrote before the
-    # container's umask was set. Idempotent.
-    if [ "$DRY_RUN" = 0 ] && [ -d "$DATA_DIR" ]; then
-        chgrp -R "$LLM_GROUP" "$DATA_DIR" 2>/dev/null || true
-        chmod -R g+rwX "$DATA_DIR" 2>/dev/null || true
-        chmod g+s "$DATA_DIR" 2>/dev/null || true
-        ok "model store -> $DATA_DIR ($(du -sh "$DATA_DIR" 2>/dev/null | cut -f1))"
-    fi
-    # Drop the legacy flag dir from older versions.
-    [ -e "$LLM_HOME/.llm-ctrl" ] && run rm -rf "$LLM_HOME/.llm-ctrl" || true
     ok "$SHARED_DIR (group ${LLM_GROUP}${CALLER:+, ${CALLER} added})"
 }
 
@@ -601,7 +542,6 @@ main() {
     fi
 
     ensure_account
-    migrate_legacy
     ask_settings
     ensure_share
     deploy_files

@@ -7,6 +7,7 @@ CONF="$CTRL_DIR/models.conf"
 KNOWN="$CTRL_DIR/known.list"
 SETTINGS="$CTRL_DIR/settings.conf"
 STORE="$CTRL_DIR/data"
+STORE_ROOT="$STORE/Strata-data"     # where the engine keeps what it downloaded
 PORT="${MOOCH_PORT:-8081}"
 HOST="${MOOCH_HOST:-127.0.0.1}"
 umask 002
@@ -86,22 +87,16 @@ add_known() {
     grep -qxF "$1" "$KNOWN" || echo "$1" >> "$KNOWN"
 }
 
-# --- the model store, managed without root -----------------------------------
-store_root() {  # the engine nests its own root ("Strata-data"); fall back to the store
-    if [ -d "$STORE/Strata-data" ]; then printf '%s\n' "$STORE/Strata-data"
-    else printf '%s\n' "$STORE"; fi
-}
-
+# --- the model store: no root needed ------------------------------------------
 cmd_rm() {  # $1 = a name from "mooch ls" (or family/model)
-    local name="${1:-}" root e
+    local name="${1:-}" e
     [ -n "$name" ] || die "usage: mooch rm <name>   (see: mooch ls)"
-    name="${name##*/}"          # also accept "family/model", like mooch pull
+    name="${name##*/}"               # also accept "family/model", like mooch pull
     case "$name" in ""|*[!A-Za-z0-9._+-]*) die "name may only contain A-Za-z0-9._+-" ;; esac
-    [ -d "$STORE" ] || die "$STORE not found (is MOOCH installed?)"
-    root="$(store_root)"
+    [ -d "$STORE_ROOT" ] || die "$STORE_ROOT not found (is MOOCH installed?)"
     local -a hits=()
     while IFS= read -r e; do [ -n "$e" ] && hits+=("$e"); done < <(
-        find "$root" -mindepth 1 -maxdepth 2 -name "*$name*" -print 2>/dev/null | sort
+        find "$STORE_ROOT" -mindepth 1 -maxdepth 2 -name "*$name*" -print 2>/dev/null | sort
     )
     [ "${#hits[@]}" -gt 0 ] || die "nothing in the store matches '$name' (see: mooch ls)"
     echo "About to delete:"
@@ -113,7 +108,7 @@ cmd_rm() {  # $1 = a name from "mooch ls" (or family/model)
         *) echo "cancelled."; return 0 ;;
     esac
     for e in "${hits[@]}"; do
-        rm -rf "$e" && echo "removed ${e#"$root"/}"
+        rm -rf "$e" && echo "removed ${e#"$STORE_ROOT"/}"
     done
     echo "The engine re-downloads a model if you ask for it again."
 }
@@ -148,18 +143,13 @@ case "${1:-help}" in
     current) printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)" ;;
     ls)
         printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)"
-        if [ ! -d "$STORE" ]; then
-            echo "store : $STORE not found (is MOOCH installed?)"
-        else
-            root="$(store_root)"
-            echo "on disk — $(du -sh "$root" 2>/dev/null | cut -f1) in $root:"
-            found=0
-            for e in "$root"/* "$root"/*/*; do
-                [ -e "$e" ] || continue
-                found=1
-                printf '  %-8s %s\n' "$(du -sh "$e" 2>/dev/null | cut -f1)" "${e#"$root"/}"
+        if [ -d "$STORE_ROOT" ] && [ -n "$(ls -A "$STORE_ROOT" 2>/dev/null)" ]; then
+            echo "$STORE_ROOT — $(du -sh "$STORE_ROOT" 2>/dev/null | cut -f1) used:"
+            for e in "$STORE_ROOT"/* "$STORE_ROOT"/*/*; do
+                [ -e "$e" ] && printf '  %-8s %s\n' "$(du -sh "$e" 2>/dev/null | cut -f1)" "${e#"$STORE_ROOT"/}"
             done
-            [ "$found" = 1 ] || echo "  (nothing yet — the engine downloads on first start)"
+        else
+            echo "store: empty (the engine downloads on first start)"
         fi
         echo "(what the remote agent may ask for: mooch status)"
         ;;

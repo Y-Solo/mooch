@@ -31,10 +31,7 @@ as_llm() {
 }
 u() { systemctl --user -M "$LLM_USER@.host" "$@"; }
 dump_journal() {  # $1 = unit name
-    local out
-    out="$(journalctl "_SYSTEMD_USER_UNIT=$1" -n 80 --no-pager 2>&1)"
-    case "$out" in ""|*"No entries"*) out="$(journalctl "_UID=$LLM_UID" -n 400 --no-pager 2>&1 | grep -iE "$1|podman" | tail -80)";; esac
-    printf '%s\n' "${out:-  (nothing)}" | sed 's/^/  /'
+    journalctl "_SYSTEMD_USER_UNIT=$1" -n 80 --no-pager 2>&1 | sed 's/^/  /'
 }
 
 # ---------------------------------------------------------------------------
@@ -114,15 +111,8 @@ else
     ko "llm-controller.service FAILED"
     u status llm-controller.service --no-pager -l 2>/dev/null | head -18 | sed 's/^/  /'
 
-    sec "11b. Replaying the container command (real stderr)"
-    as_llm podman run --name ctrl-dbg --replace --rm --cgroups=split --network host -d \
-        --sdnotify=conmon --security-opt=no-new-privileges --security-opt label=disable \
-        --cap-drop all --read-only --tmpfs /tmp \
-        -v "$SHARED:/ctrl" \
-        -v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket \
-        -v /run/systemd/system:/run/systemd/system:ro \
-        --env-file "$CFG" localhost/llm-controller:latest 2>&1 | sed 's/^/  /'
-    as_llm podman rm -f ctrl-dbg >/dev/null 2>&1 || true
+    sec "11b. Container log (what podman itself reported)"
+    as_llm podman logs --tail 40 llm-controller 2>&1 | sed 's/^/  /'
 fi
 
 printf '\n\033[1m=== SUMMARY ===\033[0m\n'
