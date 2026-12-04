@@ -20,6 +20,7 @@ UNINST=/usr/local/lib/mooch/uninstall.sh
 LLM_GROUP=mooch
 PORT=8081
 CALLER="${SUDO_USER:-}"
+SELF="$(cd "$(dirname "$0")" && pwd)"      # the checkout/installed copy (drift checks)
 
 [ "$(id -u)" = 0 ] || { echo "verify.sh: run me with sudo" >&2; exit 1; }
 
@@ -94,6 +95,39 @@ else
 fi
 inf "active model: $(sed -n 's/^FAMILY=//p' "$SHARED/models.conf" 2>/dev/null)/$(sed -n 's/^MODEL=//p' "$SHARED/models.conf" 2>/dev/null)"
 inf "model store: $(du -sh "$SHARED/data" 2>/dev/null | cut -f1) in $SHARED/data"
+[ -d "$SHARED/data/gguf" ] && ok "$SHARED/data/gguf (shared GGUF folder, $(stat -c '%A %U:%G' "$SHARED/data/gguf"))" \
+    || warn "$SHARED/data/gguf absent (only needed by GGUF engines)"
+
+sec "4b. Engine descriptors"
+ENG="$(sed -n 's/^ENGINE=//p' "$SHARED/settings.conf" 2>/dev/null | head -1)"
+[ -n "$ENG" ] || ENG=strata
+inf "active engine (settings.conf): $ENG"
+[ -r "$SHARED/engines/$ENG.conf" ] && ok "descriptor of the active engine: $SHARED/engines/$ENG.conf" \
+    || ko "no descriptor for '$ENG' -> the supervisor cannot start anything"
+for f in "$SHARED"/engines/*.conf; do
+    [ -e "$f" ] || continue
+    n="$(basename "$f" .conf)"
+    sed -n 's/^CMD=//p' "$f" | grep -q . || ko "$n: no CMD in the descriptor"
+    img="$(sed -n 's/^IMAGE=//p' "$f" | head -1)"
+    url="$(sed -n 's/^BUILD_URL=//p' "$f" | head -1)"
+    if [ -z "$img" ] && [ -z "$url" ]; then
+        ko "$n: neither IMAGE nor BUILD_URL (nothing to run)"
+    else
+        case "$img" in
+            *:latest)   ko "$n: pins a MOVING tag ($img)" ;;
+            *@sha256:*) ok "$n: image digest-pinned" ;;
+            '')         ok "$n: built from $url" ;;
+            *)          ok "$n: image $img" ;;
+        esac
+    fi
+done
+if [ -d "$SELF/engines" ]; then
+    for f in "$SELF"/engines/*.conf; do
+        b="$(basename "$f")"
+        cmp -s "$f" "$SHARED/engines/$b" 2>/dev/null \
+            || warn "descriptor drift: $b differs from the shipped one (re-install to refresh)"
+    done
+fi
 
 sec "5. Per-user 'try' service"
 if [ -n "$CALLER" ] && [ "$CALLER" != root ]; then
@@ -105,6 +139,18 @@ if [ -n "$CALLER" ] && [ "$CALLER" != root ]; then
         ok "$u (a test instance is running)"
         grep -q 'PartOf=graphical-session.target' "$u" && ok "  PartOf=graphical-session.target (stops at logout)" \
             || ko "  missing PartOf=graphical-session.target"
+        e="$h/.config/mooch/try.env"
+        if [ -f "$e" ]; then
+            # Every line must be ONE KEY=VALUE. A value holding a space means a
+            # LIST of settings was written as a single assignment, and the
+            # container would receive one bogus variable instead of several.
+            tot="$(grep -cvE '^#|^$' "$e")"
+            bad="$(grep -vE '^#|^$' "$e" | grep -cvE '^[A-Za-z_][A-Za-z0-9_]*=[^ ]*$')"
+            [ "$bad" = 0 ] && ok "  try.env: $tot clean KEY=VALUE line(s)" \
+                || ko "  try.env: $bad line(s) hold more than one assignment"
+        else
+            warn "  $e absent"
+        fi
     else
         inf "no mooch-try unit (normal: 'mooch try' writes it on demand)"
     fi
@@ -138,7 +184,7 @@ sec "8. Network / API"
 ss -ltn 2>/dev/null | grep -q ":$PORT" && ok "port $PORT listening (controller)" || ko "port $PORT CLOSED"
 curl -fsS -m3 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && ok "GET :$PORT/health -> ok" || ko "GET :$PORT/health FAILED"
 inf "GET :$PORT/models -> $(curl -fsS -m3 "http://127.0.0.1:$PORT/models" 2>/dev/null || echo '(unavailable)')"
-ss -ltn 2>/dev/null | grep -q ':8080' && ok "port 8080 listening (Strata)" || inf "port 8080 closed (LLM paused or loading)"
+ss -ltn 2>/dev/null | grep -q ':8080' && ok "port 8080 listening (the engine)" || inf "port 8080 closed (LLM paused or loading)"
 ss -ltn 2>/dev/null | grep -q ':8090' && inf "port 8090 listening (mooch try instance)" || true
 
 sec "9. GPU"

@@ -203,6 +203,19 @@ cmd_engine() {
 }
 
 # --- the model reference (one opaque string, engine-interpreted) --------------
+validate_ref() {  # $1 = the reference; dies unless it is safe in a shell-read file
+    local ref="$1"
+    # Only characters that stay inert inside a shell-read KEY=VALUE file...
+    case "$ref" in *[!A-Za-z0-9._+/:-]*) die "a model reference may only use A-Za-z0-9._+/-:" ;; esac
+    # ...and a shape that can neither escape a directory nor become an option
+    # ("../x" or "--help" would otherwise be handed straight to the engine).
+    case "$ref" in
+        .*|/*|-*) die "invalid model reference: $ref" ;;
+        *..*|*//*) die "invalid model reference: $ref" ;;
+    esac
+    [ "${#ref}" -le 128 ] || die "model reference too long (max 128 characters)"
+}
+
 write_conf() {  # $1 = the raw model reference
     local ref="$1" fam mod ctx kv vis
     fam="${ref%%/*}"; mod="${ref#*/}"; [ "$mod" = "$ref" ] && mod=""
@@ -230,8 +243,7 @@ add_known() {
 
 cmd_pull() {
     local ref="${1:-}"; [ -n "$ref" ] || die "usage: mooch pull <model>"
-    # Safe in a shell-read file: no whitespace, no quotes, no shell metacharacters.
-    case "$ref" in *[!A-Za-z0-9._+/:-]*) die "a model reference may only use A-Za-z0-9._+/-:" ;; esac
+    validate_ref "$ref"
     require_group
     write_conf "$ref"; add_known "$ref"
     echo "Requested: $ref  (engine: $(current_engine))"
@@ -379,6 +391,7 @@ cmd_try() {
     # Model: the one given, else the active reference.
     [ -n "$ref" ] || ref="$(active_ref)"
     [ -n "$ref" ] && [ "$ref" != "/" ] || die "no model (give one, or: mooch pull <model>)"
+    validate_ref "$ref"
 
     R_REF="$ref"
     R_FAMILY="${ref%%/*}"; R_MODEL="${ref#*/}"; [ "$R_MODEL" = "$ref" ] && R_MODEL=""
@@ -404,11 +417,13 @@ cmd_try() {
     mkdir -p "$(dirname "$TRY_ENV")"
 
     # --- the environment the container gets -----------------------------------
+    # DEFAULT_ENV is a LIST of K=V: one per line, or the file would set a single
+    # variable to the whole string.
     {
         echo "# Written by 'mooch try' - engine: $engine, model: $ref"
         printf '%s\n' "$(render "$(engine_get "$engine" MODEL_ENV)")" \
                       "$(render "$(engine_get "$engine" TUNING_ENV)")" \
-                      "$(render "$(engine_get "$engine" DEFAULT_ENV)")" \
+                      "$(render "$(engine_get "$engine" DEFAULT_ENV)" | tr -s ' ' '\n')" \
                       "$(render "$(engine_get "$engine" ENV_STORE)")"
         echo "API_KEY=$TRY_KEY"
         # User overrides come last, so they win.
