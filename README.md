@@ -1,3 +1,5 @@
+> 🌐 **English** · [Français](README.fr.md)
+
 # MOOCH
 
 > Your gaming PC, quietly moonlighting as a local AI server.
