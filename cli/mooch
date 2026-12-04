@@ -19,7 +19,7 @@ MOOCH - a local AI that borrows your gaming PC while you are not using it.
 Usage:
   mooch pull <family>/<model>   download and switch model (e.g. qwen/IQ3_XXS)
   mooch current                 show the active model
-  mooch ls                      list the models you have pulled
+  mooch ls                      list the models you have asked for
   mooch status                  controller health + models (JSON)
   mooch config                  show the runtime settings (idle timeout, clients)
   mooch set idle <seconds>      power off after N seconds idle (0 = never)
@@ -112,7 +112,7 @@ case "${1:-help}" in
     current) printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)" ;;
     ls)
         printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)"
-        echo "pulled:"
+        echo "requested:"
         if [ -s "$KNOWN" ]; then sed 's/^/  - /' "$KNOWN"; else echo "  (none)"; fi
         ;;
     status)

@@ -147,7 +147,7 @@ schrijven.
 > Gemini of Claude zouden net zo goed moeten werken. Zodra MOOCH draait, schakel je de agent over en
 > blijft hij op jouw hardware.
 
-Kies daarna een model, **op de gaming-pc** — elk model, zonder root en zonder iets aan te passen:
+Voeg dan een model toe aan je bibliotheek, **op de gaming-pc** — welk model dan ook, zonder root en zonder iets te bewerken:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # uitvoeren OP de gaming-pc
@@ -183,7 +183,7 @@ Wil je de details? Ze staan allemaal in deze repository: het beveiligingsmodel
 ([SECURITY.md](SECURITY.md)), de compatibiliteitsnotities ([docs/COMPAT.md](docs/COMPAT.md)), de
 ontwerpredeneringen ([PUBLISHING.md](PUBLISHING.md)) en de installer zelf, die elke stap uitlegt.
 
-## Modellen kiezen
+## Modellen toevoegen
 
 Neem wat je hardware en je nieuwsgierigheid aankunnen:
 
@@ -191,7 +191,7 @@ Neem wat je hardware en je nieuwsgierigheid aankunnen:
 mooch pull qwen/IQ3_XXS          # downloaden en wisselen
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # wat er geladen is
-mooch ls                         # wat je hebt gedownload
+mooch ls                         # de modellen die je hebt aangevraagd
 ```
 
 Draai ze op de gaming-pc: dat is de machine die de modellen bewaart. Ze worden bij de eerste start

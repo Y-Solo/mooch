@@ -150,7 +150,7 @@ Konfigurationsdateien von Hand.
 > oder Claude sollten genauso gut funktionieren. Sobald MOOCH läuft, stell den Agenten darauf um,
 > und er bleibt auf deiner Hardware.
 
-Dann wähle ein Modell, **auf dem Gaming-PC** — irgendeines, ohne root und ohne etwas zu bearbeiten:
+Dann füge ein Modell zu deiner Bibliothek hinzu, **auf dem Gaming-PC** — irgendeines, ohne root und ohne etwas zu bearbeiten:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # auf dem Gaming-PC ausführen
@@ -187,7 +187,7 @@ Wenn du die Details willst, stehen sie alle in diesem Repository: das Sicherheit
 Design-Überlegungen ([PUBLISHING.md](PUBLISHING.md)) und der Installer selbst, der jeden Schritt
 erklärt.
 
-## Modelle wählen
+## Modelle hinzufügen
 
 Nimm, was deine Hardware und deine Neugier tragen:
 
@@ -195,7 +195,7 @@ Nimm, was deine Hardware und deine Neugier tragen:
 mooch pull qwen/IQ3_XXS          # herunterladen und umschalten
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # was geladen ist
-mooch ls                         # was du geholt hast
+mooch ls                         # die Modelle, die du angefragt hast
 ```
 
 Lauf sie auf dem Gaming-PC: er ist die Maschine, die die Modelle hält. Sie werden beim ersten Start

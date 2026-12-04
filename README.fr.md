@@ -150,7 +150,7 @@ allumé**, pour qu'il apprenne tout seul à parler à cette machine. Aucun fichi
 > ChatGPT, Gemini ou Claude devraient fonctionner tout aussi bien. Une fois MOOCH en place, tu
 > bascules l'agent dessus et il reste sur ton matériel.
 
-Ensuite, choisis un modèle, **sur le PC gamer** — n'importe lequel, sans root et sans rien éditer :
+Ensuite, ajoute un modèle à ta bibliothèque, **sur le PC gamer** — n'importe lequel, sans root et sans rien éditer :
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # à exécuter SUR le PC gamer
@@ -187,7 +187,7 @@ Si tu veux les détails, tout est dans ce dépôt : le modèle de sécurité
 raisonnement de conception ([PUBLISHING.md](PUBLISHING.md)) et l'installeur lui-même, qui explique
 chaque étape.
 
-## Choisir un modèle
+## Ajouter un modèle
 
 Prends ce que ton matériel et ta curiosité peuvent porter :
 
@@ -195,7 +195,7 @@ Prends ce que ton matériel et ta curiosité peuvent porter :
 mooch pull qwen/IQ3_XXS          # télécharger et basculer
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # ce qui est chargé
-mooch ls                         # ce que tu as tiré
+mooch ls                         # les modèles que tu as demandés
 ```
 
 À lancer sur le PC gamer : c'est lui qui garde les modèles. Ils se téléchargent au premier

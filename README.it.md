@@ -145,7 +145,7 @@ così impara da solo a parlare con questa macchina. Nessun file di configurazion
 > Claude dovrebbero funzionare altrettanto bene. Una volta che MOOCH è in funzione, passi l'agente su
 > di esso e resta sul tuo hardware.
 
-Poi scegli un modello, **sul PC da gaming** — uno qualsiasi, senza root e senza niente da modificare:
+Poi aggiungi un modello alla tua libreria, **sul PC da gaming** — uno qualsiasi, senza root e senza niente da modificare:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # eseguilo SUL PC da gaming
@@ -182,7 +182,7 @@ Se vuoi i dettagli, sono tutti in questo repository: il modello di sicurezza
 ragionamento di progettazione ([PUBLISHING.md](PUBLISHING.md)) e l'installer stesso, che spiega ogni
 passo.
 
-## Scegliere i modelli
+## Aggiungere modelli
 
 Prendi quello che il tuo hardware e la tua curiosità riescono a portare:
 
@@ -190,7 +190,7 @@ Prendi quello che il tuo hardware e la tua curiosità riescono a portare:
 mooch pull qwen/IQ3_XXS          # scarica e cambia
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # cosa e caricato
-mooch ls                         # cosa hai scaricato
+mooch ls                         # i modelli che hai richiesto
 ```
 
 Eseguili sul PC da gaming: è la macchina che custodisce i modelli. Si scaricano al primo avvio, e il

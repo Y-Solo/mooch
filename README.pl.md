@@ -144,7 +144,7 @@ ręcznie.
 > **DeepSeek Flash**; ChatGPT, Gemini albo Claude powinny działać równie dobrze. Gdy MOOCH już działa,
 > przełącz agenta i zostaje na twoim sprzęcie.
 
-Potem wybierz model **na komputerze do gier** — dowolny, bez roota i bez niczego do edycji:
+Następnie dodaj model do swojej biblioteki, **na komputerze do gier** — dowolny, bez roota i bez niczego do edycji:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # uruchom NA komputerze do gier
@@ -180,7 +180,7 @@ Jeśli chcesz szczegóły, wszystkie są w tym repozytorium: model bezpieczeńst
 ([SECURITY.md](SECURITY.md)), notatki o kompatybilności ([docs/COMPAT.md](docs/COMPAT.md)),
 uzasadnienie projektu ([PUBLISHING.md](PUBLISHING.md)) i sam instalator, który wyjaśnia każdy krok.
 
-## Wybór modeli
+## Dodawanie modeli
 
 Bierz to, co udźwignie twój sprzęt i twoja ciekawość:
 
@@ -188,7 +188,7 @@ Bierz to, co udźwignie twój sprzęt i twoja ciekawość:
 mooch pull qwen/IQ3_XXS          # pobierz i przelacz
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # co jest zaladowane
-mooch ls                         # co pobrales
+mooch ls                         # modele, o które poprosiłeś
 ```
 
 Uruchom je na komputerze do gier: to maszyna, która trzyma modele. Pobierają się przy pierwszym

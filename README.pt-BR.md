@@ -146,7 +146,7 @@ escrever à mão.
 > Gemini ou Claude devem funcionar igualmente bem. Quando o MOOCH estiver rodando, mude o agente para
 > ele e ele fica no seu hardware.
 
-Depois escolha um modelo, **no PC gamer** — qualquer um, sem root e sem editar nada:
+Depois adicione um modelo à sua biblioteca, **no PC gamer** — qualquer um, sem root e sem editar nada:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # executar NO PC gamer
@@ -182,7 +182,7 @@ Se quiser os detalhes, estão todos neste repositório: o modelo de segurança
 ([SECURITY.md](SECURITY.md)), as notas de compatibilidade ([docs/COMPAT.md](docs/COMPAT.md)), o
 raciocínio de design ([PUBLISHING.md](PUBLISHING.md)) e o próprio instalador, que explica cada passo.
 
-## Escolher modelos
+## Adicionar modelos
 
 Pegue o que o seu hardware e a sua curiosidade aguentarem:
 
@@ -190,7 +190,7 @@ Pegue o que o seu hardware e a sua curiosidade aguentarem:
 mooch pull qwen/IQ3_XXS          # baixar e trocar
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # o que está carregado
-mooch ls                         # o que você já baixou
+mooch ls                         # os modelos que você pediu
 ```
 
 Rode-os no PC gamer: é a máquina que guarda os modelos. Eles são baixados no primeiro start, e a

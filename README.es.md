@@ -145,7 +145,7 @@ configuración que escribir a mano.
 > deberían funcionar igual de bien. Una vez que MOOCH esté en marcha, cambia el agente a él y se
 > queda en tu hardware.
 
-Luego elige un modelo, **en el PC gaming** — cualquiera, sin root y sin editar nada:
+Luego añade un modelo a tu biblioteca, **en el PC gaming** — cualquiera, sin root y sin editar nada:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # ejecútalo EN el PC gaming
@@ -182,7 +182,7 @@ Si quieres los detalles, están todos aquí en este repositorio: el modelo de se
 razonamiento de diseño ([PUBLISHING.md](PUBLISHING.md)) y el propio instalador, que explica cada
 paso.
 
-## Elegir modelos
+## Añadir modelos
 
 Coge lo que tu hardware y tu curiosidad puedan soportar:
 
@@ -190,7 +190,7 @@ Coge lo que tu hardware y tu curiosidad puedan soportar:
 mooch pull qwen/IQ3_XXS          # descargar y cambiar
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # qué está cargado
-mooch ls                         # qué has descargado
+mooch ls                         # los modelos que has pedido
 ```
 
 Ejecútalos en el PC gaming: es la máquina que guarda los modelos. Se descargan en el primer

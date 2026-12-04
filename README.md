@@ -143,7 +143,7 @@ it learns how to talk to this machine on its own. No configuration files to writ
 > one. It was tested with **DeepSeek Flash**; ChatGPT, Gemini or Claude should work just as well.
 > Once MOOCH is running, switch the agent over and it stays on your hardware.
 
-Then pick a model, **on the gaming PC** — any model, with no root and nothing to edit:
+Then add a model to your library, **on the gaming PC** — any model, with no root and nothing to edit:
 
 ```bash
 mooch pull inkling-2-mini/SQ-10        # run this ON the gaming PC
@@ -178,7 +178,7 @@ If you want the details, they are all here in this repository: the security mode
 ([SECURITY.md](SECURITY.md)), the compatibility notes ([docs/COMPAT.md](docs/COMPAT.md)), the design
 reasoning ([PUBLISHING.md](PUBLISHING.md)) and the installer itself, which explains each step.
 
-## Choosing models
+## Adding models
 
 Take whatever your hardware and your curiosity can carry:
 
@@ -186,7 +186,7 @@ Take whatever your hardware and your curiosity can carry:
 mooch pull qwen/IQ3_XXS          # download and switch
 mooch pull inkling-2-mini/SQ-15
 mooch current                    # what is loaded
-mooch ls                         # what you have pulled
+mooch ls                         # the models you have requested
 ```
 
 Run them on the gaming PC: it is the machine that holds the models. They download on first start,
