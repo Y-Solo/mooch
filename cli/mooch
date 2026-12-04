@@ -360,7 +360,11 @@ $(printf '%s\n' "$files" | sed 's/^/  /')"
         # Each part is its own connection: that is the whole point. HTTP/1.1 on
         # purpose - on a lossy route, h2's multiplexing makes it worse, and the
         # CDN resets streams (measured: "HTTP/2 stream reset by server").
-        curl -fsSL --http1.1 --retry 3 --retry-delay 2 -m 3600 -r "$start-$end" "$url" -o "$tmp/part.$i" &
+        # The speed guard matters as much: one stalled part holds up the whole
+        # file, so a connection that crawls is dropped and retried.
+        curl -fsSL --http1.1 --retry 5 --retry-delay 2 \
+             --speed-limit 30000 --speed-time 30 \
+             -m 3600 -r "$start-$end" "$url" -o "$tmp/part.$i" &
         i=$(( i + 1 ))
     done
     wait
