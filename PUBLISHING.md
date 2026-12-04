@@ -14,7 +14,9 @@ Repo: `github.com/Y-Solo/mooch` · License: **MIT** · Language: **English**.
 >
 > **Also since the build:** the login-cut is no longer "for the whole boot" — the LLM resumes on
 > its own once nobody is at the keyboard, and a second flag (`try`) lets a test instance
-> (`mooch try`) hold the GPU in the user's own session. See the READMEs.
+> (`mooch try`) hold the GPU in the user's own session. And the engine is no longer hard-coded to
+> Strata: it is a descriptor (`engines/<name>.conf`), `strata` / `polystrata` / `llamacpp` ship,
+> and `--engine` picks the one the session runs. See the READMEs.
 
 ---
 

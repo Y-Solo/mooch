@@ -83,11 +83,29 @@ privileges at all. Uninstalling removes everything it created.
   sha256sum -c SHA256SUMS
   ```
 
-- Container images are **pinned**: the Strata tag to an exact version, the Fedora base to a release
-  tag (`fedora:43`) — never `:latest`. A release tag still receives Fedora's own security rebuilds;
-  pin an `@sha256:` digest instead if you want the base frozen byte-for-byte.
+- Container images are **pinned**: the engine image to an exact version or, better, an `@sha256:`
+  digest; the Fedora base to a release tag (`fedora:43`) — never a bare `:latest`. The installer
+  **refuses** an engine whose descriptor pins a moving `:latest`.
 - The release workflow pins every GitHub Action to a **full commit SHA**, and checks the repository
   out with `persist-credentials: false`.
+
+## Engines and the supply chain
+
+MOOCH runs **any** engine: each one is a file, `engines/<name>.conf`, that says where its image comes
+from and how to start it. What that changes for trust:
+
+- **`strata`, `llamacpp`** — a **prebuilt upstream image**, pinned in the descriptor: a version tag,
+  or an `@sha256:` digest (llama.cpp is digest-pinned). MOOCH verifies nothing about them; they are
+  the upstream projects' images, and the descriptor names the exact bytes.
+- **`polystrata`** — no prebuilt image exists, so the installer **builds it on your machine** from a
+  **pinned git ref** (`BUILD_REF`) of the upstream repository. The trust anchor is that commit, not a
+  signature: read it before you install, the way you would read `install.sh`.
+- Whatever the engine, **the isolation is unchanged**: rootless container, no system bus, no home,
+  read-only root filesystem, `cap-drop ALL`. And the release's own cosign signature covers MOOCH's
+  scripts — never an engine image.
+
+Adding an engine is dropping a descriptor in `engines/`. MOOCH refuses one that has neither an image
+nor a pinned source, or that pins `:latest`.
 
 ## Deliberately not included
 

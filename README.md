@@ -36,7 +36,9 @@ language model, it never leaves crumbs on the counter, and it pays you in saved 
 
 ## What it does
 
-- Runs a local LLM on your own hardware (via [Strata](https://github.com/Niko1221/Strata)) and speaks
+- Runs a local LLM on your own hardware — via [Strata](https://github.com/Niko1221/Strata),
+  [PolyStrata](https://github.com/simplexai-labs/PolyStrata) or
+  [llama.cpp](https://github.com/ggml-org/llama.cpp), your choice — and speaks
   the **OpenAI API**, so the **Hermes Agent** on your always-on box can use it as its model — and so
   can any other client that lets you set a base URL.
 - Wakes the PC on demand with a Wake-on-LAN packet — the PC stays **off** the rest of the time.
@@ -197,9 +199,44 @@ mooch rm inkling-2-mini-SQ-15  # delete one (asks first)
 
 Run them on the gaming PC: it is the machine that holds the models. They download on first start, and switching takes effect without a reboot. Listing and deleting work with no `root` either.
 
+## Engines
+
+The model runs in a container, and MOOCH does not care which engine is inside it. Three ship:
+
+| Engine | What it is | Image |
+|---|---|---|
+| **strata** | Strata's own packs — the tested path | prebuilt, pinned |
+| **polystrata** | the Strata fork with its own engine (GGUF, more models) | built on your machine from a pinned ref |
+| **llamacpp** | llama.cpp's server, any GGUF from Hugging Face | prebuilt, digest-pinned |
+
+An engine is a **file**: `engines/<name>.conf`. It says where the image comes from and how to start
+it — nothing about engines is coded into MOOCH, so adding one (Ollama, say) is dropping a file.
+
+Pick the one the always-on session runs at install time, and see or change the preference later:
+
+```bash
+sudo ./install.sh --engine polystrata     # default: strata
+mooch engines                             # what is installed, and what each one is
+mooch set engine llamacpp                 # the preference (apply it with: mooch restart)
+```
+
+And compare them **in your own session**, on the GPU, with no root — one after another, with any
+setting you like:
+
+```bash
+mooch try --engine strata    inkling-2-mini/SQ-10
+mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
+mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
+mooch try --stop
+```
+
+Every engine keeps its models in **one shared volume** (`/var/lib/mooch/data`), so there is a single
+`mooch ls` and a single `mooch rm`. Engines that read **GGUF** also share one folder
+(`/var/lib/mooch/data/gguf`): a `.gguf` placed there is visible to all of them.
+
 ## Trying a model in your own session
 
-`mooch try` runs the *same* Strata in your own session, on the same model store and with the same
+`mooch try` runs the *active* engine (Strata by default — see *Engines*) in your own session, on the same model store and with the same
 settings — so you can benchmark a model, or tune one, while you are at the keyboard, and the LLM
 session will then serve exactly what you settled on:
 

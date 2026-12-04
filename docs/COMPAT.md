@@ -50,3 +50,15 @@ enabled, and it never survives the session.
 One caveat: the container reaches the shared store through the `mooch` group, and that group must be
 present in your **systemd session** — which happens only after a full re-login (or a reboot), not
 with `newgrp` alone. If the group is missing, `mooch try` says so plainly instead of failing quietly.
+
+## Engines
+
+Whatever the engine, the LLM runs in a container: the engine is a descriptor in
+`/var/lib/mooch/engines/<name>.conf`, and the installer wraps its **pinned** image with MOOCH's
+supervisor. Adding an engine is dropping a file — no code change, no new system file, nothing in
+`/usr`. The models of every engine live in one shared volume, and engines that read GGUF also share
+one folder (`/var/lib/mooch/data/gguf`).
+
+`strata` is the engine MOOCH is **tested** with. `polystrata` (built locally from a pinned ref) and
+`llamacpp` ship as descriptors but are **experimental**: they run the same way, they are simply not
+what the project exercises. Reports welcome.

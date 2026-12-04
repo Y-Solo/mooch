@@ -36,9 +36,11 @@ modello linguistico, non lascia mai briciole sul piano di lavoro e ti paga in ab
 
 ## Cosa fa
 
-- Esegue un LLM locale sul tuo hardware (tramite [Strata](https://github.com/Niko1221/Strata)) e
-  parla l'**API di OpenAI**: la usa l'**Hermes Agent** della tua macchina sempre accesa, e anche
-  qualsiasi altro client dove puoi impostare un URL di base.
+- Esegue un LLM locale sul tuo hardware — tramite [Strata](https://github.com/Niko1221/Strata),
+  [PolyStrata](https://github.com/simplexai-labs/PolyStrata) o
+  [llama.cpp](https://github.com/ggml-org/llama.cpp), a tua scelta — e parla l'**API di OpenAI**: la
+  usa l'**Hermes Agent** della tua macchina sempre accesa, e anche qualsiasi altro client dove puoi
+  impostare un URL di base.
 - Sveglia il PC su richiesta con un pacchetto Wake-on-LAN — per il resto del tempo resta **spento**.
 - **Si fa da parte nell'istante in cui un umano effettua l'accesso.** Giocare e servire un'IA non
   condividono una GPU con eleganza; questa conosce il suo posto.
@@ -201,11 +203,48 @@ mooch rm inkling-2-mini-SQ-15  # cancellare (chiede conferma)
 
 Eseguili sul PC da gaming: è la macchina che custodisce i modelli. Si scaricano al primo avvio e il passaggio ha effetto senza riavvio. Anche elencare e cancellare non richiedono `root`.
 
+## Motori
+
+Il modello gira in un container, e a MOOCH non importa quale motore ci sia dentro. Ne forniamo tre:
+
+| Motore | Cos'è | Immagine |
+|---|---|---|
+| **strata** | i pacchetti di Strata — il percorso collaudato | precompilata, bloccata |
+| **polystrata** | il fork di Strata con il suo motore (GGUF, più modelli) | costruita sulla tua macchina da una ref bloccata |
+| **llamacpp** | il server di llama.cpp, qualsiasi GGUF da Hugging Face | precompilata, bloccata per digest |
+
+Un motore è un **file**: `engines/<nome>.conf`. Dice da dove viene l'immagine e come avviarlo —
+niente dei motori è codificato in MOOCH: aggiungerne uno (Ollama, ad esempio) è lasciare un file.
+
+Scegli quello che la sessione sempre accesa esegue al momento dell'installazione, e vedi o cambia la
+preferenza in seguito:
+
+```bash
+sudo ./install.sh --engine polystrata     # default: strata
+mooch engines                             # cosa è installato, e cos'è ciascuno
+mooch set engine llamacpp                 # la preferenza (applicala con: mooch restart)
+```
+
+E confrontali **nella tua sessione**, sulla GPU, senza root — uno dopo l'altro, con qualsiasi
+impostazione tu voglia:
+
+```bash
+mooch try --engine strata    inkling-2-mini/SQ-10
+mooch try --engine llamacpp  ggml-org/Qwen3-0.6B-GGUF:Q8_0
+mooch try --engine llamacpp --env LLAMA_ARG_CTX_SIZE=8192 --env LLAMA_ARG_N_GPU_LAYERS=99  <repo>:Q8_0
+mooch try --stop
+```
+
+Ogni motore tiene i suoi modelli in **un unico volume condiviso** (`/var/lib/mooch/data`), così c'è un
+solo `mooch ls` e un solo `mooch rm`. I motori che leggono il **GGUF** condividono anche una sola
+cartella (`/var/lib/mooch/data/gguf`): un `.gguf` messo lì è visibile a tutti.
+
 ## Provare un modello nella tua sessione
 
-`mooch try` esegue lo *stesso* Strata nella tua sessione, sullo stesso archivio di modelli e con le
-stesse impostazioni — così puoi mettere alla prova un modello, o metterlo a punto, mentre sei alla
-tastiera, e la sessione LLM servirà poi esattamente ciò su cui ti sei fermato:
+`mooch try` esegue il **motore attivo** nella tua sessione (Strata per impostazione predefinita —
+vedi la sezione Motori), sullo stesso archivio di modelli e con le stesse impostazioni — così puoi
+mettere alla prova un modello, o metterlo a punto, mentre sei alla tastiera, e la sessione LLM
+servirà poi esattamente ciò su cui ti sei fermato:
 
 ```bash
 mooch try inkling-2-mini/SQ-10   # avvialo nella tua sessione (GPU); stampa l'endpoint e la chiave
