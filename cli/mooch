@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# mooch - MOOCH's model & status helper. No root required.
+set -euo pipefail
+
+CTRL_DIR="${MOOCH_CTRL:-/var/lib/mooch}"
+CONF="$CTRL_DIR/models.conf"
+KNOWN="$CTRL_DIR/known.list"
+PORT="${MOOCH_PORT:-8081}"
+HOST="${MOOCH_HOST:-127.0.0.1}"
+umask 002
+
+die() { echo "mooch: $*" >&2; exit 1; }
+
+usage() {
+    cat <<'EOF'
+MOOCH - a local AI that borrows your gaming PC while you are not using it.
+
+Usage:
+  mooch pull <family>/<model>   download and switch model (e.g. qwen/IQ3_XXS)
+  mooch current                 show the active model
+  mooch ls                      list the models you have pulled
+  mooch status                  controller health + models (JSON)
+  mooch logs                    follow the controller log
+  mooch gui                     open the graphical panel
+  mooch help
+
+Choosing a model needs no root. It downloads on first start and the AI restarts
+by itself a few seconds later. Families/sizes: https://github.com/Niko1221/Strata
+(docs/DOCKER.md). Nothing is checked against a fixed list - pull what you want.
+EOF
+}
+
+read_key() { [ -r "$CONF" ] && sed -n "s/^$1=//p" "$CONF" | head -1 || true; }
+
+write_conf() {  # $1=family $2=model
+    local fam="$1" mod="$2" ctx kv vis
+    ctx="$(read_key CONTEXT)"; kv="$(read_key KV)"; vis="$(read_key VISION)"
+    ctx="${ctx:-256k}"; kv="${kv:-q4_0}"; vis="${vis:-off}"
+    {
+        echo "# Managed by MOOCH - change with: mooch pull <family>/<model>"
+        echo
+        echo "FAMILY=$fam"
+        echo "MODEL=$mod"
+        echo "CONTEXT=$ctx"
+        echo "KV=$kv"
+        echo "VISION=$vis"
+    } > "$CONF.tmp"
+    mv "$CONF.tmp" "$CONF"
+    chmod 0664 "$CONF" 2>/dev/null || true
+}
+
+add_known() {
+    [ -e "$KNOWN" ] || : > "$KNOWN"
+    chmod 0664 "$KNOWN" 2>/dev/null || true
+    grep -qxF "$1" "$KNOWN" || echo "$1" >> "$KNOWN"
+}
+
+cmd_pull() {
+    local ref="${1:-}"; [ -n "$ref" ] || die "usage: mooch pull <family>/<model>"
+    case "$ref" in */*) ;; *) die "expected <family>/<model>, e.g. qwen/IQ3_XXS" ;; esac
+    local fam="${ref%%/*}" mod="${ref#*/}"
+    [ -d "$CTRL_DIR" ] || die "$CTRL_DIR not found (is MOOCH installed?)"
+    [ -w "$CTRL_DIR" ] || die "$CTRL_DIR is not writable - add yourself to the 'mooch' group, then re-login"
+    write_conf "$fam" "$mod"; add_known "$ref"
+    echo "Requested: $fam / $mod"
+    echo "The AI is restarting and will download it."
+    echo "Watch:  journalctl --user -M llm@ -u llm -f"
+}
+
+case "${1:-help}" in
+    pull)    shift; cmd_pull "${1:-}" ;;
+    current) printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)" ;;
+    ls)
+        printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)"
+        echo "pulled:"
+        if [ -s "$KNOWN" ]; then sed 's/^/  - /' "$KNOWN"; else echo "  (none)"; fi
+        ;;
+    status)
+        printf 'controller: '
+        if curl -fsS -m3 "http://$HOST:$PORT/health" >/dev/null 2>&1; then echo "up"; else echo "DOWN"; fi
+        printf 'models    : '
+        curl -fsS -m3 "http://$HOST:$PORT/models" 2>/dev/null || echo "(unavailable)"
+        echo
+        ;;
+    logs)  journalctl --user -M llm@ -u llm-controller -f ;;
+    gui)   exec mooch-panel ;;
+    help|-h|--help|"") usage ;;
+    *) die "unknown command: $1 (try: mooch help)" ;;
+esac

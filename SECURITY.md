@@ -29,10 +29,10 @@ system bus. Installing needs `root` once; day-to-day use (choosing/downloading m
 
 ## Privileges
 
-- **Install**: `root` once — create the `llm` account and the `llm-headless` group, enable
+- **Install**: `root` once — create the `llm` account and the `mooch` group, enable
   linger, copy two Quadlet files, create one shared directory, install one polkit rule and one
   helper. Nothing in `/usr` except the helper; nothing in `/etc` except the polkit rule.
-- **Daily use**: none. `llm-models` writes a group-writable file; the LLM restarts itself.
+- **Daily use**: none. `mooch` writes a group-writable file; the LLM restarts itself.
 - **Uninstall / restart** (GUI): `pkexec` asks for an administrator password (polkit's stock
   policy) — there is no custom passwordless rule.
 
@@ -43,9 +43,9 @@ system bus. Installing needs `root` once; day-to-day use (choosing/downloading m
 
   ```bash
   cosign verify-blob \
-    --certificate-identity-regexp '^https://github.com/Y-Solo/llm-headless/' \
+    --certificate-identity-regexp '^https://github.com/Y-Solo/mooch/' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-    --signature llm-headless.tar.gz.sig llm-headless-<ver>.tar.gz
+    --signature mooch.tar.gz.sig mooch-<ver>.tar.gz
   ```
 
 - Container images are **pinned by tag** (never `:latest`), so an OS update never silently
@@ -54,4 +54,4 @@ system bus. Installing needs `root` once; day-to-day use (choosing/downloading m
 ## Reporting a vulnerability
 
 Open a private security advisory on GitHub
-(https://github.com/Y-Solo/llm-headless/security/advisories/new) rather than a public issue.
+(https://github.com/Y-Solo/mooch/security/advisories/new) rather than a public issue.

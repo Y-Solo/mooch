@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Diagnostic / test COMPLET du système « LLM headless ».
-#   sudo ~/llm-headless/diag.sh
+# Diagnostic / test COMPLET du système « MOOCH ».
+#   sudo ~/mooch/diag.sh
 #
 # Lecture seule SAUF : (a) section 11 qui relance le contrôleur, et
 # (b) si besoin, rejouer la commande podman du contrôleur pour exposer l'erreur.
@@ -11,7 +11,7 @@ set -u
 
 LLM_USER=llm
 LLM_HOME=/home/llm
-CFG="$LLM_HOME/.config/llm-headless/llm.env"
+CFG="$LLM_HOME/.config/mooch/mooch.env"
 CTRL="$LLM_HOME/.llm-ctrl"
 LLM_UID="$(id -u "$LLM_USER" 2>/dev/null || echo '')"
 KO_N=0

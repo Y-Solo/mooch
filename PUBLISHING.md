@@ -1,11 +1,11 @@
-# Publishing "LLM headless" — architecture plan (late-2026 practices)
+# Publishing "MOOCH" — architecture plan (late-2026 practices)
 
 > Goal: anyone can install it **simply and safely** on their distro; **I** can reinstall it in
 > one line after a wipe; it can be **uninstalled from the GUI**. **No model is shipped and no
 > catalog is maintained**: the user downloads any model they want, without restriction,
 > **without root**.
 
-Repo: `github.com/Y-Solo/llm-headless` · License: **MIT** · Language: **English**.
+Repo: `github.com/Y-Solo/mooch` · License: **MIT** · Language: **English**.
 
 ---
 
@@ -22,37 +22,37 @@ A **system** component (boot service, GPU, poweroff) fits **no** desktop-app for
 
 **Chosen stack**: public GitHub repo, idempotent multi-distro `install.sh`, **Releases**
 (tarball + `SHA256SUMS` + optional cosign), a **GUI uninstaller** (zenity + pkexec), and
-**Ollama-style model commands** (`llm-models pull …`) usable **without root**.
+**Ollama-style model commands** (`mooch pull …`) usable **without root**.
 
 ---
 
 ## 1. Public repo layout
 
 ```
-llm-headless/
+mooch/
 ├─ README.md                      ← English (primary)
 ├─ LICENSE                        ← MIT
 ├─ install.sh                     ← one-liner entry (root): prerequisites + deploy
 ├─ uninstall.sh                   ← CLI uninstall (root)
 ├─ version
-├─ config/llm.env.default
+├─ config/mooch.env.default
 ├─ controller/  llm/              ← Containerfiles + code
 ├─ quadlet/                       ← llm.container, llm-controller.container
-├─ polkit/50-llm-headless.rules   ← the ONLY privileged-grant file (1 rule)
-├─ admin/llm-headless-admin       ← single root helper (pkexec): uninstall/restart/poweroff
+├─ polkit/50-mooch.rules   ← the ONLY privileged-grant file (1 rule)
+├─ admin/mooch-admin       ← single root helper (pkexec): uninstall/restart/poweroff
 ├─ cli/
-│  ├─ llm-models                  ← model CLI, NO root (Ollama-style)
-│  └─ llm-headless                ← status/control CLI, NO root
+│  ├─ mooch                  ← model CLI, NO root (Ollama-style)
+│  └─ mooch                ← status/control CLI, NO root
 ├─ gui/
-│  ├─ llm-headless.desktop
-│  └─ llm-headless-panel          ← zenity panel (Status / Models / Uninstall)
+│  ├─ mooch.desktop
+│  └─ mooch-panel          ← zenity panel (Status / Models / Uninstall)
 ├─ docs/INSTALL.md MODELS.md SECURITY.md UNINSTALL.md COMPAT.md
 └─ dist/make-release.sh           ← tarball + SHA256SUMS (+ cosign)
 ```
 
 **Fresh-machine install = 1 line:**
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Y-Solo/llm-headless/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
 ```
 Plus the safe "download, read, run" alternative in the README.
 
@@ -72,7 +72,7 @@ Plus the safe "download, read, run" alternative in the README.
 ## 3. Releases & integrity
 
 - Semantic tags (`v1.0.0`) → GitHub Actions builds the tarball.
-- Assets: `llm-headless-<ver>.tar.gz`, `….sha256`, `SHA256SUMS`.
+- Assets: `mooch-<ver>.tar.gz`, `….sha256`, `SHA256SUMS`.
 - **Keyless cosign** (GitHub OIDC) + `cosign verify-blob` documented in `SECURITY.md`.
 - Optional SBOM (syft).
 
@@ -108,17 +108,17 @@ Missing → **clear message + exact command** (never a silent failure).
 - **No list to maintain.** The command passes the choice **straight through** to Strata, which
   downloads it from HuggingFace. Unrestricted:
   ```bash
-  llm-models pull qwen/IQ3_XXS
-  llm-models pull inkling-2-mini/SQ-15
-  llm-models pull hy4-flash/SQ-64
-  llm-models add-file /path/my-model.gguf     # local model (MODEL_PATH)
-  llm-models ls                               # active + installed
-  llm-models rm <model>                        # frees space
+  mooch pull qwen/IQ3_XXS
+  mooch pull inkling-2-mini/SQ-15
+  mooch pull hy4-flash/SQ-64
+  mooch add-file /path/my-model.gguf     # local model (MODEL_PATH)
+  mooch ls                               # active + installed
+  mooch rm <model>                        # frees space
   ```
 - **No root.** Models are downloaded **by the Strata container** (service account `llm`) into
   its volume. The user only writes a small **shared control file** and sets a **`reload`** flag:
   ```
-  /var/lib/llm-headless/          (created ONCE by the installer; group "llm-headless", g+w)
+  /var/lib/mooch/          (created ONCE by the installer; group "mooch", g+w)
   ├─ models.conf      ← FAMILY/MODEL (or MODEL_PATH) — user-writable, no root
   ├─ reload           ← flag: "restart Strata with the new config"
   ├─ stop             ← login-cut flag (existing, moved here)
@@ -180,7 +180,7 @@ account power off. Backend is **pluggable** (`--poweroff-backend=polkit|sudoers|
 ## 9. Reinstalling after a wipe
 
 1. Reinstall the distro. 2. Install prerequisites (installer does/documents it).
-3. **One line**: `curl -fsSL … | sudo bash`. 4. `llm-models pull …` → running again.
+3. **One line**: `curl -fsSL … | sudo bash`. 4. `mooch pull …` → running again.
 
 *(Future option: uBlue/bootc profile — out of scope for v1, KISS.)*
 
@@ -192,7 +192,7 @@ account power off. Backend is **pluggable** (`--poweroff-backend=polkit|sudoers|
 - [ ] **P1** Multi-distro installer: prerequisite detection, clear messages, one-liner.
 - [ ] **P2** Releases: GitHub Actions → tarball + `SHA256SUMS` (+ cosign).
 - [ ] **P3** Shared dir + root helper + ONE polkit rule.
-- [ ] **P4** Models: `llm-models` (pull/add-file/ls/rm, no root) + `reload` supervisor + zenity page.
+- [ ] **P4** Models: `mooch` (pull/add-file/ls/rm, no root) + `reload` supervisor + zenity page.
 - [ ] **P5** NAS reporting: `/models` on controller + orchestrator.
 - [ ] **P6** GUI uninstaller: `.desktop` + zenity panel + pkexec.
 - [ ] **P7** Docs: INSTALL / MODELS / SECURITY / UNINSTALL / COMPAT.
@@ -201,7 +201,7 @@ account power off. Backend is **pluggable** (`--poweroff-backend=polkit|sudoers|
 
 ## 11. Decisions (locked)
 
-- Repo: **`github.com/Y-Solo/llm-headless`**.
+- Repo: **`github.com/Y-Solo/mooch`**.
 - License: **MIT**.
 - Language: **English** (docs, code, messages).
 - Isolation: **keep the dedicated `llm` service account** (isolated, headless before login).

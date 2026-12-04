@@ -1,4 +1,4 @@
-# LLM headless
+# MOOCH
 
 > Your gaming PC, quietly moonlighting as a local AI server.
 
@@ -59,14 +59,14 @@ Needs a Linux machine with a recent podman and a compatible GPU (see *Requiremen
 machine:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Y-Solo/llm-headless/main/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/Y-Solo/mooch/main/install.sh | sudo bash
 ```
 
 Or, if you prefer to read before you run (please do):
 
 ```bash
-git clone https://github.com/Y-Solo/llm-headless
-cd llm-headless
+git clone https://github.com/Y-Solo/mooch
+cd mooch
 less install.sh
 sudo ./install.sh
 ```
@@ -78,7 +78,7 @@ machine on its own. No configuration files to write by hand.
 Then pick a model. Any model. No root, no editing, no list of "approved" choices:
 
 ```bash
-llm-models pull inkling-2-mini/SQ-10
+mooch pull inkling-2-mini/SQ-10
 ```
 
 That is the whole ritual.
@@ -105,10 +105,10 @@ There is deliberately **no catalogue to maintain and no model shipped**. Pick wh
 hardware and your curiosity can carry:
 
 ```bash
-llm-models pull qwen/IQ3_XXS          # download and switch
-llm-models pull inkling-2-mini/SQ-15
-llm-models current                    # what is loaded
-llm-models ls                         # what you have pulled
+mooch pull qwen/IQ3_XXS          # download and switch
+mooch pull inkling-2-mini/SQ-15
+mooch current                    # what is loaded
+mooch ls                         # what you have pulled
 ```
 
 Models download on first start. Switching takes effect without a reboot and without root.
@@ -132,7 +132,7 @@ one-click **uninstall** — for the days you would rather click than type.
 Nothing here is designed to trap you:
 
 ```bash
-sudo ./uninstall.sh         # or: "LLM headless" -> Uninstall, from the menu
+sudo ./uninstall.sh         # or: "MOOCH" -> Uninstall, from the menu
 ```
 
 Everything the installer created is removed — the account, the images, the models, the shared

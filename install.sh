@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# LLM headless — installer (root, run once):   sudo ./install.sh
+# MOOCH — installer (root, run once):   sudo ./install.sh
 # Reversible:                                   sudo ./uninstall.sh
 #
 # Multi-distro. Everything it deploys lives in the "llm" service account's home
@@ -19,13 +19,13 @@ VERSION="$(cat "$SELF/version" 2>/dev/null || echo unknown)"
 LLM_USER=llm
 LLM_HOME="/home/$LLM_USER"
 UNIT_DIR="$LLM_HOME/.config/containers/systemd"
-CFG_DIR="$LLM_HOME/.config/llm-headless"
+CFG_DIR="$LLM_HOME/.config/mooch"
 DATA_DIR="$LLM_HOME/strata-data"
 # Shared control dir (group-writable) so the human user manages models with NO root.
-LLM_GROUP="llm-headless"
-SHARED_DIR="/var/lib/llm-headless"
+LLM_GROUP="mooch"
+SHARED_DIR="/var/lib/mooch"
 CALLER="${SUDO_USER:-}"
-POLKIT_RULE_NAME="50-llm-headless.rules"
+POLKIT_RULE_NAME="50-mooch.rules"
 POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
 LEGACY_POLKIT_RULE="/etc/polkit-1/rules.d/49-llm-poweroff.rules"
 
@@ -52,16 +52,17 @@ run()  { if [ "$DRY_RUN" = 1 ]; then printf '    %s[dry-run]%s %s\n' "$C_DIM" "$
 
 banner() {
     printf '\n%s' "$C_BLUE"
-    cat <<'ART'
-  +-------------------------------------------------------------+
-  |                                                             |
-  |    L L M   H E A D L E S S                                  |
-  |    -----------------------                                  |
-  |    Your gaming PC, quietly moonlighting as an AI server.    |
-  |                                                             |
-  +-------------------------------------------------------------+
-ART
-    printf '%s\n' "$C_OFF"
+    _row() { local w=61 t="$1"; printf '  |%s%*s|\n' "$t" "$(( w - ${#t} ))" ""; }
+    printf '  +%s+\n' "$(printf '%*s' 61 '' | tr ' ' '-')"
+    _row ""
+    _row "    M O O C H"
+    _row "    ---------"
+    _row "    Model On Otherwise-Chill Hardware"
+    _row ""
+    _row "    Your gaming PC, quietly moonlighting as an AI server."
+    _row ""
+    printf '  +%s+\n' "$(printf '%*s' 61 '' | tr ' ' '-')"
+    printf '%s' "$C_OFF"
 }
 
 intro() {
@@ -101,7 +102,7 @@ spin() {  # spin "message" -- command args...   (quiet on a terminal, shows on f
 
 usage() {
     cat <<'EOF'
-LLM headless installer (must run as root).
+MOOCH installer (must run as root).
 
 Usage: sudo ./install.sh [options]
 
@@ -288,7 +289,7 @@ ensure_account() {
 deploy_files() {
     log "Deploying configuration and Quadlets"
     run install -d -o "$LLM_USER" -g "$LLM_USER" "$UNIT_DIR" "$CFG_DIR" "$DATA_DIR"
-    run install -m 0600 -o "$LLM_USER" -g "$LLM_USER" "$SELF/config/llm.env" "$CFG_DIR/llm.env"
+    run install -m 0600 -o "$LLM_USER" -g "$LLM_USER" "$SELF/config/mooch.env" "$CFG_DIR/mooch.env"
     run install -m 0644 -o "$LLM_USER" -g "$LLM_USER" "$SELF"/quadlet/*.container "$UNIT_DIR"/
     # The build context must be readable by the 'llm' account (the human home may
     # be 0700 and 'llm' must NOT read it): copy the sources into ~llm instead.
@@ -298,7 +299,7 @@ deploy_files() {
         "$SELF/controller/Containerfile" "$SELF/controller/controller.py" "$build_dir/controller/"
     run install -m 0644 -o "$LLM_USER" -g "$LLM_USER" \
         "$SELF/llm/Containerfile" "$SELF/llm/supervise.sh" "$build_dir/llm/"
-    ok "config -> $CFG_DIR/llm.env, Quadlets -> $UNIT_DIR"
+    ok "config -> $CFG_DIR/mooch.env, Quadlets -> $UNIT_DIR"
 }
 
 build_images() {
@@ -347,6 +348,36 @@ start_services() {
     fi
 }
 
+# --- carry over a previous (differently-named) install ------------------------
+migrate_legacy() {
+    log "Checking for a previous install to carry over"
+    if [ -d /var/lib/llm-headless ] && [ ! -e "$SHARED_DIR" ]; then
+        run mv /var/lib/llm-headless "$SHARED_DIR"
+        ok "carried over /var/lib/llm-headless -> $SHARED_DIR"
+    fi
+    local oldcfg="$LLM_HOME/.config/llm-headless"
+    if [ -d "$oldcfg" ] && [ ! -e "$CFG_DIR" ]; then
+        run mv "$oldcfg" "$CFG_DIR"
+        ok "carried over the old config directory"
+    fi
+    run rm -f /usr/local/bin/llm-headless-admin
+    run rm -rf /usr/local/lib/llm-headless
+    run rm -f /etc/polkit-1/rules.d/50-llm-headless.rules
+    if [ -n "$CALLER" ] && [ "$CALLER" != root ]; then
+        local home; home="$(getent passwd "$CALLER" | cut -d: -f6)"
+        if [ -n "$home" ]; then
+            run rm -f "$home/.local/bin/llm-models" "$home/.local/bin/llm-headless" \
+                      "$home/.local/bin/llm-headless-panel" \
+                      "$home/.local/share/applications/llm-headless.desktop"
+        fi
+    fi
+    if getent group llm-headless >/dev/null 2>&1; then
+        run gpasswd -d "$CALLER" llm-headless 2>/dev/null || true
+        run groupdel llm-headless 2>/dev/null || true
+        ok "removed the old 'llm-headless' group"
+    fi
+}
+
 # --- shared control dir: lets the human user manage models with NO root -------
 ensure_share() {
     log "Shared control dir (models without root)"
@@ -379,9 +410,9 @@ ensure_share() {
 # --- privileged helper + uninstaller (root-owned, used by pkexec) -------------
 install_admin() {
     log "Privileged helper (pkexec) + uninstaller"
-    run install -D -m 0755 "$SELF/admin/llm-headless-admin" /usr/local/bin/llm-headless-admin
-    run install -D -m 0755 "$SELF/uninstall.sh" /usr/local/lib/llm-headless/uninstall.sh
-    ok "/usr/local/bin/llm-headless-admin"
+    run install -D -m 0755 "$SELF/admin/mooch-admin" /usr/local/bin/mooch-admin
+    run install -D -m 0755 "$SELF/uninstall.sh" /usr/local/lib/mooch/uninstall.sh
+    ok "/usr/local/bin/mooch-admin"
 }
 
 # --- per-user tools: CLI + GUI in ~/.local (no root, immutable-friendly) ------
@@ -398,17 +429,17 @@ install_user_tools() {
     log "Per-user tools for ${CALLER} (no root)"
     run install -d -o "$CALLER" -g "$CALLER" "$home/.local/bin" "$home/.local/share/applications"
     run install -m 0755 -o "$CALLER" -g "$CALLER" \
-        "$SELF/cli/llm-models" "$SELF/cli/llm-headless" "$SELF/gui/llm-headless-panel" "$home/.local/bin/"
+        "$SELF/cli/mooch" "$SELF/gui/mooch-panel" "$home/.local/bin/"
     run install -m 0644 -o "$CALLER" -g "$CALLER" \
-        "$SELF/gui/llm-headless.desktop" "$home/.local/share/applications/"
-    ok "llm-models, llm-headless, llm-headless-panel -> ${home}/.local/bin"
+        "$SELF/gui/mooch.desktop" "$home/.local/share/applications/"
+    ok "mooch, mooch-panel -> ${home}/.local/bin"
 }
 
 # --- read a few values from the shipped config (used for the prompt) ---------
 read_config() {
-    PROXY_PORT="$(sed -n 's/^PROXY_PORT=//p'    "$SELF/config/llm.env" | head -1)"
-    IDLE_TIMEOUT="$(sed -n 's/^IDLE_TIMEOUT=//p' "$SELF/config/llm.env" | head -1)"
-    CLIENT_API_KEY="$(sed -n 's/^CLIENT_API_KEY=//p' "$SELF/config/llm.env" | head -1)"
+    PROXY_PORT="$(sed -n 's/^PROXY_PORT=//p'    "$SELF/config/mooch.env" | head -1)"
+    IDLE_TIMEOUT="$(sed -n 's/^IDLE_TIMEOUT=//p' "$SELF/config/mooch.env" | head -1)"
+    CLIENT_API_KEY="$(sed -n 's/^CLIENT_API_KEY=//p' "$SELF/config/mooch.env" | head -1)"
     PROXY_PORT="${PROXY_PORT:-8081}"
     IDLE_TIMEOUT="${IDLE_TIMEOUT:-60}"
     log "API port ${PROXY_PORT}, idle timeout ${IDLE_TIMEOUT}s$( [ -n "$CLIENT_API_KEY" ] && echo ', token required')"
@@ -418,7 +449,7 @@ read_config() {
 print_remote_prompt() {
     local api="http://${PC_IP}:${PROXY_PORT}"
     local auth="(none — access limited by IP allowlist)"
-    [ -n "${CLIENT_API_KEY:-}" ] && auth="Authorization: Bearer <the CLIENT_API_KEY from llm.env>"
+    [ -n "${CLIENT_API_KEY:-}" ] && auth="Authorization: Bearer <the CLIENT_API_KEY from mooch.env>"
 
     cat <<EOF
 
@@ -479,7 +510,7 @@ main() {
     [ "$DRY_RUN" = 1 ] || [ "$(id -u)" = 0 ] || die "run me with sudo"
     banner
     intro
-    log "LLM headless ${VERSION}"
+    log "MOOCH ${VERSION}"
     detect_distro
     check_prereqs
     detect_gpu
@@ -494,6 +525,7 @@ main() {
     fi
 
     ensure_account
+    migrate_legacy
     ensure_share
     deploy_files
     build_images
@@ -509,12 +541,12 @@ ${C_GREEN}  |   All set. Your on-demand AI server is ready.               |${C_O
 ${C_GREEN}  +-------------------------------------------------------------+${C_OFF}
 
   ${C_CYAN}Try it:${C_OFF}
-    llm-models pull <family>/<model>     pick a model - no root, downloads on first start
-    llm-headless status                  see what is running
-    "LLM headless" in your apps menu     status, models, restart, uninstall
+    mooch pull <family>/<model>     pick a model - no root, downloads on first start
+    mooch status                  see what is running
+    "MOOCH" in your apps menu     status, models, restart, uninstall
 
   Logs      : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
-  Config    : ${CFG_DIR}/llm.env
+  Config    : ${CFG_DIR}/mooch.env
   Uninstall : sudo ${SELF}/uninstall.sh   (or the GUI)
 
 EOF

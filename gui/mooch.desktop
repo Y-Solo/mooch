@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=LLM headless
+Name=MOOCH
 GenericName=On-demand local LLM
 Comment=Status, models and uninstall for the on-demand local LLM
-Exec=llm-headless-panel
+Exec=mooch-panel
 Icon=utilities-system-monitor
 Terminal=false
 Categories=System;Settings;

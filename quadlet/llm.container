@@ -5,14 +5,14 @@
 # no-new-privileges, racine en lecture seule. Le seul volume writable est celui
 # du modèle (/data). Il ne peut atteindre l'extérieur que via 127.0.0.1:8080.
 [Unit]
-Description=LLM headless — Strata (inkling-2-mini SQ-10), conteneur isolé
+Description=MOOCH — Strata (inkling-2-mini SQ-10), conteneur isolé
 After=network-online.target llm-controller.service
 Wants=network-online.target llm-controller.service
 
 [Container]
 ContainerName=llm
 Image=localhost/llm-strata:latest
-EnvironmentFile=/home/llm/.config/llm-headless/llm.env
+EnvironmentFile=/home/llm/.config/mooch/mooch.env
 
 # GPU NVIDIA via CDI
 AddDevice=nvidia.com/gpu=all
@@ -22,7 +22,7 @@ PublishPort=127.0.0.1:8080:8080
 
 # Model (writable) + shared control dir (read-only: /ctrl/stop, /ctrl/models.conf).
 Volume=/home/llm/strata-data:/data
-Volume=/var/lib/llm-headless:/ctrl:ro
+Volume=/var/lib/mooch:/ctrl:ro
 
 # shm + memlock (nécessaires à Strata)
 PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1

@@ -8,16 +8,16 @@
 # Réseau « host » volontaire : l'entrée API voit ainsi l'IP réelle du client
 # (indispensable pour l'allowlist). Il n'écoute que sur PROXY_PORT.
 [Unit]
-Description=Contrôleur LLM headless (entrée API + login -> coupure + poweroff)
+Description=Contrôleur MOOCH (entrée API + login -> coupure + poweroff)
 
 [Container]
 ContainerName=llm-controller
 Image=localhost/llm-controller:latest
-EnvironmentFile=/home/llm/.config/llm-headless/llm.env
+EnvironmentFile=/home/llm/.config/mooch/mooch.env
 
 Network=host
 # Shared control dir (read-write): /ctrl/stop, /ctrl/models.conf, /ctrl/known.list
-Volume=/var/lib/llm-headless:/ctrl
+Volume=/var/lib/mooch:/ctrl
 Volume=/run/dbus/system_bus_socket:/run/dbus/system_bus_socket
 # Nécessaire pour que « loginctl » accepte de parler au bus (il exige ce chemin).
 Volume=/run/systemd/system:/run/systemd/system:ro

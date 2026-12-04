@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# mooch-admin — the ONLY privileged helper. Run via pkexec from the GUI
+# (or `sudo mooch-admin ...`). Installed root-owned in /usr/local/bin.
+set -euo pipefail
+
+UNINSTALL="/usr/local/lib/mooch/uninstall.sh"
+
+usage() {
+    cat <<'EOF'
+mooch-admin — privileged helper (must run as root).
+
+Usage:
+  mooch-admin status      show the service state
+  mooch-admin restart     restart the LLM + controller
+  mooch-admin uninstall   remove everything (account, containers, data)
+EOF
+}
+
+[ "$(id -u)" = 0 ] || { echo "mooch-admin: must run as root (use pkexec or sudo)" >&2; exit 1; }
+
+case "${1:-status}" in
+    status)
+        systemctl --user -M llm@.host status llm-controller.service llm.service 2>&1 | head -25 || true
+        ;;
+    restart)
+        systemctl --user -M llm@.host restart llm-controller.service llm.service
+        echo "restarted."
+        ;;
+    uninstall)
+        [ -x "$UNINSTALL" ] || { echo "uninstaller not found: $UNINSTALL" >&2; exit 1; }
+        exec "$UNINSTALL"
+        ;;
+    *) usage ;;
+esac

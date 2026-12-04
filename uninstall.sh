@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# LLM headless — uninstaller (root):   sudo ./uninstall.sh
+# MOOCH — uninstaller (root):   sudo ./uninstall.sh
 # Removes the "llm" account, its containers, images and data, and any polkit
 # rule the installer added. Keeps this source checkout.
 #
@@ -13,12 +13,13 @@ LLM_USER=llm
 LLM_HOME="/home/$LLM_USER"
 CALLER="${SUDO_USER:-root}"
 KEEP_DATA="${KEEP_DATA:-0}"
-LLM_GROUP="llm-headless"
-SHARED_DIR="/var/lib/llm-headless"
-ADMIN_BIN="/usr/local/bin/llm-headless-admin"
-ADMIN_LIB="/usr/local/lib/llm-headless"
+LLM_GROUP="mooch"
+SHARED_DIR="/var/lib/mooch"
+ADMIN_BIN="/usr/local/bin/mooch-admin"
+ADMIN_LIB="/usr/local/lib/mooch"
 POLKIT_RULES=(
-    /etc/polkit-1/rules.d/50-llm-headless.rules
+    /etc/polkit-1/rules.d/50-mooch.rules
+    /etc/polkit-1/rules.d/50-llm-headless.rules   # legacy name from older versions
     /etc/polkit-1/rules.d/49-llm-poweroff.rules   # legacy name from older versions
 )
 
@@ -55,9 +56,8 @@ rm -rf "$SHARED_DIR"
 if [ "$CALLER" != root ]; then
     home="$(getent passwd "$CALLER" | cut -d: -f6)"
     if [ -n "$home" ]; then
-        rm -f "$home/.local/bin/llm-models" "$home/.local/bin/llm-headless" \
-              "$home/.local/bin/llm-headless-panel" \
-              "$home/.local/share/applications/llm-headless.desktop"
+        rm -f "$home/.local/bin/mooch" "$home/.local/bin/mooch-panel" \
+              "$home/.local/share/applications/mooch.desktop"
     fi
 fi
 gpasswd -d "$CALLER" "$LLM_GROUP" >/dev/null 2>&1 || true
@@ -67,4 +67,4 @@ systemctl reset-failed 2>/dev/null || true
 
 echo
 echo "[uninstall] DONE. Check (should be empty):  id $LLM_USER"
-echo "Removed: the polkit rule, /usr/local/{bin,lib}/llm-headless*, $SHARED_DIR, and the per-user tools."
+echo "Removed: the polkit rule, /usr/local/{bin,lib}/mooch*, $SHARED_DIR, and the per-user tools."

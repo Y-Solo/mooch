@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""LLM-headless controller — the ONLY container with access to the system bus.
+"""MOOCH controller — the ONLY container with access to the system bus.
 
 Three roles:
   1. API entry (LAN): IP allowlist + optional token; timestamps every request and
@@ -25,7 +25,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-# --- Config (provided by llm.env via EnvironmentFile) ------------------------
+# --- Config (provided by mooch.env via EnvironmentFile) ------------------------
 PROXY_PORT   = int(os.environ.get("PROXY_PORT", "8081"))
 LLM_HOST     = os.environ.get("LLM_HOST", "127.0.0.1")
 LLM_PORT     = int(os.environ.get("LLM_PORT", "8080"))
@@ -105,7 +105,7 @@ def write_models_conf(family, model):
     cfg.setdefault("CONTEXT", "256k")
     cfg.setdefault("KV", "q4_0")
     cfg.setdefault("VISION", "off")
-    lines = ["# Managed by llm-headless — change with: llm-models pull <family>/<model>", ""]
+    lines = ["# Managed by mooch — change with: mooch pull <family>/<model>", ""]
     for key in ("FAMILY", "MODEL", "CONTEXT", "KV", "VISION"):
         lines.append("%s=%s" % (key, cfg.get(key, "")))
     _write_atomic(MODELS_CONF, "\n".join(lines) + "\n")
