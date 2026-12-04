@@ -41,6 +41,7 @@ CTRL_DIR    = "/ctrl"
 STOP_FLAG   = os.path.join(CTRL_DIR, "stop")
 MODELS_CONF = os.path.join(CTRL_DIR, "models.conf")
 KNOWN_LIST  = os.path.join(CTRL_DIR, "known.list")
+SETTINGS_CONF = os.path.join(CTRL_DIR, "settings.conf")
 POLL_SECS   = 3
 
 # Headers we never copy back (we reply with chunked encoding ourselves).
@@ -63,6 +64,51 @@ def llm_state():
        "busy" = a human is using the PC -> the LLM was cut on purpose (final);
        "free" = nobody -> the LLM is loading OR answering (see /v1/models)."""
     return "busy" if os.path.exists(STOP_FLAG) else "free"
+
+
+# --- runtime settings (group-writable, changed with no root; picked up live) --
+_settings_cache = {"mtime": None, "data": {}}
+
+
+def read_settings():
+    """Parse /ctrl/settings.conf, re-reading it only when it changed on disk."""
+    try:
+        st = os.stat(SETTINGS_CONF)
+    except OSError:
+        return {}
+    if _settings_cache["mtime"] != st.st_mtime_ns:
+        data = {}
+        try:
+            with open(SETTINGS_CONF, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    key, val = line.split("=", 1)
+                    data[key.strip()] = val.strip()
+        except OSError:
+            return _settings_cache["data"]
+        _settings_cache.update(mtime=st.st_mtime_ns, data=data)
+    return _settings_cache["data"]
+
+
+def setting(key, default):
+    return read_settings().get(key, default)
+
+
+def idle_limit():
+    """Seconds of inactivity before power-off; 0 disables automatic power-off."""
+    try:
+        return int(setting("IDLE_TIMEOUT", IDLE_TIMEOUT))
+    except (TypeError, ValueError):
+        return IDLE_TIMEOUT
+
+
+def allowed_clients():
+    raw = setting("ALLOWED_CLIENTS", "").strip()
+    if raw:
+        return {c.strip() for c in raw.split(",") if c.strip()}
+    return ALLOWED
 
 
 # --- models.conf / known.list helpers ---------------------------------------
@@ -177,7 +223,8 @@ def watch_loop():
                     logging.info("human logged in -> wrote %s: cutting the LLM", STOP_FLAG)
             else:
                 idle = time.time() - _last_request
-                if idle > IDLE_TIMEOUT:
+                limit = idle_limit()
+                if limit > 0 and idle > limit:
                     logging.info("nobody logged in and idle for %.0fs -> power off", idle)
                     if poweroff():
                         time.sleep(120)   # do not insist while shutting down
@@ -195,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _check_client(self):
         ip = self.client_address[0]
-        if ip not in ALLOWED:
+        if ip not in allowed_clients():
             logging.warning("rejected IP %s", ip)
             self.send_error(403, "forbidden")
             return False
@@ -212,6 +259,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _config(self):
+        if not self._check_client():
+            return
+        self._json(200, {
+            "idle_timeout": idle_limit(),
+            "proxy_port": PROXY_PORT,
+            "allowed_clients": sorted(allowed_clients()),
+            "auth": "token" if CLIENT_KEY else "allowlist-only",
+        })
 
     def _models(self):
         if not self._check_client():
@@ -310,6 +367,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.rstrip("/") == "/models":
             self._models()
+            return
+        if path.rstrip("/") == "/config":
+            self._config()
             return
         self._forward()
 

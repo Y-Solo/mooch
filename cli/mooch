@@ -5,6 +5,7 @@ set -euo pipefail
 CTRL_DIR="${MOOCH_CTRL:-/var/lib/mooch}"
 CONF="$CTRL_DIR/models.conf"
 KNOWN="$CTRL_DIR/known.list"
+SETTINGS="$CTRL_DIR/settings.conf"
 PORT="${MOOCH_PORT:-8081}"
 HOST="${MOOCH_HOST:-127.0.0.1}"
 umask 002
@@ -20,6 +21,9 @@ Usage:
   mooch current                 show the active model
   mooch ls                      list the models you have pulled
   mooch status                  controller health + models (JSON)
+  mooch config                  show the runtime settings (idle timeout, clients)
+  mooch set idle <seconds>      power off after N seconds idle (0 = never)
+  mooch set clients <ip,ip,...> addresses allowed to reach the API
   mooch logs                    follow the controller log
   mooch gui                     open the graphical panel
   mooch help
@@ -55,6 +59,17 @@ add_known() {
     grep -qxF "$1" "$KNOWN" || echo "$1" >> "$KNOWN"
 }
 
+set_setting() {  # $1=KEY $2=VALUE  (rewrites the key in the shared settings.conf)
+    local key="$1" val="$2" tmp
+    tmp="$(mktemp)"
+    if [ -r "$SETTINGS" ]; then
+        grep -v "^${key}=" "$SETTINGS" > "$tmp" 2>/dev/null || true
+    fi
+    { cat "$tmp"; printf '%s=%s\n' "$key" "$val"; } > "$SETTINGS"
+    rm -f "$tmp"
+    chmod 0664 "$SETTINGS" 2>/dev/null || true
+}
+
 cmd_pull() {
     local ref="${1:-}"; [ -n "$ref" ] || die "usage: mooch pull <family>/<model>"
     case "$ref" in */*) ;; *) die "expected <family>/<model>, e.g. qwen/IQ3_XXS" ;; esac
@@ -81,6 +96,30 @@ case "${1:-help}" in
         printf 'models    : '
         curl -fsS -m3 "http://$HOST:$PORT/models" 2>/dev/null || echo "(unavailable)"
         echo
+        ;;
+    config)
+        [ -d "$CTRL_DIR" ] || die "$CTRL_DIR not found (is MOOCH installed?)"
+        if [ -r "$SETTINGS" ]; then cat "$SETTINGS"; else echo "(no settings.conf yet)"; fi
+        ;;
+    set)
+        shift
+        [ -d "$CTRL_DIR" ] || die "$CTRL_DIR not found (is MOOCH installed?)"
+        [ -w "$CTRL_DIR" ] || die "$CTRL_DIR is not writable - add yourself to the 'mooch' group, then re-login"
+        case "${1:-}" in
+            idle)
+                [ -n "${2:-}" ] || die "usage: mooch set idle <seconds>"
+                case "$2" in ''|*[!0-9]*) die "seconds must be a whole number";; esac
+                set_setting IDLE_TIMEOUT "$2"
+                if [ "$2" = 0 ]; then echo "idle timeout -> never power off automatically";
+                else echo "idle timeout -> ${2}s (applies within a few seconds, no restart)"; fi
+                ;;
+            clients)
+                [ -n "${2:-}" ] || die "usage: mooch set clients <ip,ip,...>"
+                set_setting ALLOWED_CLIENTS "$2"
+                echo "allowed clients -> $2 (applies within a few seconds)"
+                ;;
+            *) die "usage: mooch set idle <seconds> | mooch set clients <ip,ip,...>" ;;
+        esac
         ;;
     logs)  journalctl --user -M llm@ -u llm-controller -f ;;
     gui)   exec mooch-panel ;;

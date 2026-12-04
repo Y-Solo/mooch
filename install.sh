@@ -32,6 +32,7 @@ LEGACY_POLKIT_RULE="/etc/polkit-1/rules.d/49-llm-poweroff.rules"
 STRATA_VER="0.2.20"
 STRATA_IMAGE=""             # chosen from the detected GPU unless --strata-image
 POWEROFF_BACKEND="auto"     # auto | polkit | none
+IDLE_TIMEOUT_ARG=""         # seconds idle before power-off (empty = keep default / ask)
 DRY_RUN=0
 
 # --- output helpers ----------------------------------------------------------
@@ -107,6 +108,9 @@ MOOCH installer (must run as root).
 Usage: sudo ./install.sh [options]
 
 Options:
+  --idle-timeout SECS    Seconds of inactivity before the PC powers off
+                         (0 = never; default 60). Changeable later with
+                         "mooch set idle <secs>" - no root needed.
   --strata-image TAG     Force the Strata image tag (default: auto from GPU)
   --poweroff-backend B   auto (default) | polkit | none
   --dry-run              Detect everything and print the setup prompt, change nothing
@@ -114,8 +118,8 @@ Options:
 
 Examples:
   sudo ./install.sh
+  sudo ./install.sh --idle-timeout 300
   sudo ./install.sh --dry-run
-  sudo ./install.sh --strata-image ghcr.io/niko1221/strata:0.2.20-rocm-gfx110x
 EOF
 }
 
@@ -127,6 +131,8 @@ parse_args() {
             --strata-image=*) STRATA_IMAGE="${1#*=}"; shift ;;
             --poweroff-backend) POWEROFF_BACKEND="${2:-}"; shift 2 ;;
             --poweroff-backend=*) POWEROFF_BACKEND="${1#*=}"; shift ;;
+            --idle-timeout) IDLE_TIMEOUT_ARG="${2:-}"; shift 2 ;;
+            --idle-timeout=*) IDLE_TIMEOUT_ARG="${1#*=}"; shift ;;
             --dry-run) DRY_RUN=1; shift ;;
             -h|--help) usage; exit 0 ;;
             *) die "unknown option: $1 (try --help)" ;;
@@ -348,6 +354,32 @@ start_services() {
     fi
 }
 
+# --- runtime settings: written into the shared dir, no root needed later ------
+apply_setting() {  # $1=KEY $2=VALUE  (idempotent rewrite of one key)
+    local key="$1" val="$2" file="$SHARED_DIR/settings.conf" tmp
+    [ -e "$file" ] || : > "$file"
+    tmp="$(mktemp)"
+    grep -v "^${key}=" "$file" > "$tmp" 2>/dev/null || true
+    { cat "$tmp"; printf '%s=%s\n' "$key" "$val"; } > "$file"
+    rm -f "$tmp"
+    chgrp "$LLM_GROUP" "$file" 2>/dev/null || true
+    chmod 0664 "$file" 2>/dev/null || true
+}
+
+ask_settings() {
+    # Only when run from a real terminal (not a pipe) and not yet configured.
+    [ -t 0 ] || return 0
+    [ "$DRY_RUN" = 1 ] && return 0
+    [ -n "$IDLE_TIMEOUT_ARG" ] && return 0
+    [ -e "$SHARED_DIR/settings.conf" ] && return 0
+    local ans=""
+    printf '\n  %sOne quick setting:%s after how many seconds of inactivity (with\n' "$C_CYAN" "$C_OFF"
+    printf '  nobody logged in) should the gaming PC power itself off?  [60; 0 = never] '
+    read -r ans || ans=""
+    case "$ans" in ''|*[!0-9]*) : ;; *) IDLE_TIMEOUT_ARG="$ans" ;; esac
+    printf '\n'
+}
+
 # --- carry over a previous (differently-named) install ------------------------
 migrate_legacy() {
     log "Checking for a previous install to carry over"
@@ -401,6 +433,16 @@ ensure_share() {
             chgrp "$LLM_GROUP" "$SHARED_DIR/known.list" 2>/dev/null || true
             chmod 0664 "$SHARED_DIR/known.list" 2>/dev/null || true
         fi
+    fi
+    # Runtime settings (editable without root; --idle-timeout lands here).
+    if [ ! -e "$SHARED_DIR/settings.conf" ]; then
+        run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/settings.conf" "$SHARED_DIR/settings.conf"
+    fi
+    run chgrp "$LLM_GROUP" "$SHARED_DIR/settings.conf" 2>/dev/null || true
+    run chmod 0664 "$SHARED_DIR/settings.conf" 2>/dev/null || true
+    if [ -n "$IDLE_TIMEOUT_ARG" ] && [ "$DRY_RUN" = 0 ]; then
+        apply_setting IDLE_TIMEOUT "$IDLE_TIMEOUT_ARG"
+        ok "idle timeout set to ${IDLE_TIMEOUT_ARG}s"
     fi
     # Drop the legacy flag dir from older versions.
     [ -e "$LLM_HOME/.llm-ctrl" ] && run rm -rf "$LLM_HOME/.llm-ctrl" || true
@@ -525,6 +567,7 @@ main() {
     fi
 
     ensure_account
+    ask_settings
     migrate_legacy
     ensure_share
     deploy_files
@@ -545,6 +588,7 @@ ${C_GREEN}  +-------------------------------------------------------------+${C_O
     mooch status                  see what is running
     "MOOCH" in your apps menu     status, models, restart, uninstall
 
+  Settings  : mooch config   /   mooch set idle <seconds>    (no root, live)
   Logs      : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
   Config    : ${CFG_DIR}/mooch.env
   Uninstall : sudo ${SELF}/uninstall.sh   (or the GUI)

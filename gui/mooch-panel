@@ -19,6 +19,7 @@ while :; do
         --height=300 --width=580 \
         "Status"    "Service state and models" \
         "Models"    "Choose / download a model" \
+        "Settings"  "Idle power-off delay" \
         "Restart"   "Restart the LLM and controller" \
         "Uninstall" "Remove MOOCH from this PC" 2>/dev/null)" || break
     [ -n "$choice" ] || break
@@ -34,6 +35,18 @@ while :; do
                 f="$(mktemp)"
                 mooch pull "$ref" > "$f" 2>&1 || true
                 zenity --text-info --title="Model" --width=580 --height=240 --filename="$f" 2>/dev/null || true
+                rm -f "$f"
+            fi
+            ;;
+        Settings)
+            cur="$(mooch config 2>/dev/null | sed -n 's/^IDLE_TIMEOUT=//p' | head -1)"
+            val="$(zenity --entry --title="Settings" \
+                --text="Seconds of inactivity before the PC powers off (0 = never):" \
+                --entry-text="${cur:-60}" 2>/dev/null)" || true
+            if [ -n "$val" ]; then
+                f="$(mktemp)"
+                mooch set idle "$val" > "$f" 2>&1 || true
+                zenity --text-info --title="Settings" --width=520 --height=180 --filename="$f" 2>/dev/null || true
                 rm -f "$f"
             fi
             ;;

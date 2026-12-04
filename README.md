@@ -165,6 +165,21 @@ Models download on first start. Switching takes effect without a reboot and with
 There is also a friendly **GUI** in your applications menu — status, model picker, restart, and a
 one-click **uninstall** — for the days you would rather click than type.
 
+## Settings (no root, no restart)
+
+Two knobs matter day to day, and both live in a plain file you can change without `sudo` — the
+change is picked up within seconds:
+
+```bash
+mooch config                 # show the current settings
+mooch set idle 300           # power off after 5 minutes idle (default: 60)
+mooch set idle 0             # never power off automatically
+mooch set clients 192.168.1.20,127.0.0.1
+```
+
+You can also set the delay at install time — `sudo ./install.sh --idle-timeout 300` — or from
+the GUI (**MOOCH → Settings**).
+
 ## Requirements
 
 - Linux with **podman ≥ 4.4** (rootless) — the installer tells you, in plain words, if something
