@@ -38,13 +38,20 @@ privileges at all. Uninstalling removes everything it created.
   It is **also read-only**, with all capabilities dropped.
 - The LLM is cut when a human logs in by writing a **plain file** — there is no podman socket and
   no container API.
-- **SELinux separation is disabled** for both containers. That is deliberate, and it is the one
-  trade-off in the design: `/var/lib/mooch` is written by your user *and* read by the containers,
-  and relabeling it for containers (`:z`) would make your own writes invisible inside them. What
-  compensates is **rootless podman**: the container's "root" is the unprivileged `llm` account,
-  which owns nothing of yours — so a container escape lands on a UID that cannot read your home.
-  (Want SELinux confinement as well? The upgrade path is a dedicated SELinux type for the shared
-  directory — `udica` can generate one — at the cost of real complexity.)
+- **SELinux separation is disabled** for both containers. That is deliberate: MOOCH needs three
+  things the stock SELinux container policy denies, and each one is normally fixed by installing a
+  policy module on the **host** (`semodule -i`, plus `semanage fcontext` for the shared directory):
+  1. reading `/var/lib/mooch`, which **you** write — your writes carry an ordinary host label, which
+     `container_t` may not read (relabeling with `:z` fixes the files present when the container
+     starts, but not the ones you write afterwards);
+  2. talking to the **system D-Bus** (the controller, for `loginctl` and the power-off), which needs
+     an explicit `container_t → system_dbusd_t` allow rule;
+  3. reaching the **NVIDIA GPU** through CDI, another well-known case that needs a policy module on
+     Universal Blue / Fedora Atomic images.
+  Disabling the label is therefore what keeps MOOCH working with **no host configuration at all**.
+  What compensates is **rootless podman**: the container's "root" is the unprivileged `llm` account,
+  which owns nothing of yours — a container escape lands on a UID that cannot read your home.
+  (If your host runs SELinux *disabled* — check with `getenforce` — this setting is simply a no-op.)
 
 ## Privileges
 
