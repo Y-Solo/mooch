@@ -172,7 +172,7 @@ grep -qE 'strata|llama\.cpp|engine-' <<<"$imgs" && ok "engine base image present
 # The image of the ACTIVE engine must be there, or the always-on LLM cannot start.
 aimg="$(sed -n 's/^IMAGE=//p' "$SHARED/engines/${ENG:-strata}.conf" 2>/dev/null | head -1)"
 if [ -n "$aimg" ]; then
-    abase="${aimg%%\{*}"; abase="${abase%:}"
+    abase="${aimg%%\{*}"; abase="${abase%:}"; abase="${abase%-}"
     grep -q "$abase" <<<"$imgs" && ok "image of the active engine: $abase" \
         || ko "image of the active engine MISSING ($abase) — the LLM cannot start"
 fi
