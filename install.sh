@@ -318,7 +318,7 @@ Target machine ("the PC"):
   MAC address      : ${PC_MAC}    (for Wake-on-LAN)
   API entry        : ${api}
   Auth             : ${auth}
-  Model list       : GET ${api}/models
+  Model list       : GET ${api}/v1/models
   OpenAI endpoints : ${api}/v1/...
 
 How it behaves (please respect this design):
