@@ -1,0 +1,43 @@
+# Quadlet — le LLM Strata (conteneur ISOLÉ).
+# Génère l'unité systemd utilisateur « llm.service » (compte llm).
+#
+# Isolation : pas de home monté, PAS d'accès au bus système, cap-drop ALL,
+# no-new-privileges, racine en lecture seule. Le seul volume writable est celui
+# du modèle (/data). Il ne peut atteindre l'extérieur que via 127.0.0.1:8080.
+[Unit]
+Description=LLM headless — Strata (inkling-2-mini SQ-10), conteneur isolé
+After=network-online.target llm-controller.service
+Wants=network-online.target llm-controller.service
+
+[Container]
+ContainerName=llm
+Image=localhost/llm-strata:latest
+EnvironmentFile=/home/llm/.config/llm-headless/llm.env
+
+# GPU NVIDIA via CDI
+AddDevice=nvidia.com/gpu=all
+
+# Seule cette adresse peut le joindre — jamais le LAN.
+PublishPort=127.0.0.1:8080:8080
+
+# Modèle (writable) + drapeau de coupure posé par le contrôleur (lecture seule).
+Volume=/home/llm/strata-data:/data
+Volume=/home/llm/.llm-ctrl:/ctrl:ro
+
+# shm + memlock (nécessaires à Strata)
+PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1
+
+# --- Durcissement ---
+SecurityLabelDisable=true
+DropCapability=ALL
+NoNewPrivileges=true
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/run
+
+[Service]
+Restart=on-failure
+TimeoutStopSec=120
+
+[Install]
+WantedBy=default.target

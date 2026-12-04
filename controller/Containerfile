@@ -1,0 +1,9 @@
+# Image du contrôleur : Fedora minimal + python3 + loginctl (logind).
+# Fedora car l'hôte est Fedora (Bluefin) : « loginctl » est fourni par systemd.
+FROM registry.fedoraproject.org/fedora:latest
+
+RUN dnf install -y python3 systemd && dnf clean all && rm -rf /var/cache/dnf
+
+COPY controller.py /opt/llm/controller.py
+
+ENTRYPOINT ["python3", "-u", "/opt/llm/controller.py"]

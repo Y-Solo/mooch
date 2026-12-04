@@ -1,0 +1,11 @@
+# Image LLM = image Strata + un petit superviseur (shell) en PID 1.
+# Le superviseur lance Strata et l'arrête proprement dès que le drapeau
+# /ctrl/stop apparaît (posé par le contrôleur quand un humain se connecte).
+FROM ghcr.io/niko1221/strata:0.2.20-cuda13
+
+COPY supervise.sh /opt/llm/supervise.sh
+RUN chmod 0755 /opt/llm/supervise.sh
+
+# tini reste PID 1 (récolte des zombies + propagation des signaux),
+# puis notre superviseur prend la main.
+ENTRYPOINT ["/usr/bin/tini", "--", "/bin/sh", "/opt/llm/supervise.sh"]

@@ -1,0 +1,14 @@
+# Build/runtime scratch
+*.log
+*.tmp
+build/
+dist/*.tar.gz
+dist/*.sha256
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor/OS
+.DS_Store
+*.swp

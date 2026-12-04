@@ -1,0 +1,33 @@
+# Quadlet — le CONTRÔLEUR (entrée API + surveillance login + extinction).
+# Génère l'unité « llm-controller.service » (compte llm).
+#
+# C'est le SEUL conteneur qui voit le bus système (d-Bus) : il en a besoin pour
+# lire les sessions (loginctl) et pour éteindre le PC (loginctl poweroff).
+# Le LLM, lui, n'y a pas accès -> isolation maximale.
+#
+# Réseau « host » volontaire : l'entrée API voit ainsi l'IP réelle du client
+# (indispensable pour l'allowlist). Il n'écoute que sur PROXY_PORT.
+[Unit]
+Description=Contrôleur LLM headless (entrée API + login -> coupure + poweroff)
+
+[Container]
+ContainerName=llm-controller
+Image=localhost/llm-controller:latest
+EnvironmentFile=/home/llm/.config/llm-headless/llm.env
+
+Network=host
+Volume=/home/llm/.llm-ctrl:/ctrl
+Volume=/run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+# Nécessaire pour que « loginctl » accepte de parler au bus (il exige ce chemin).
+Volume=/run/systemd/system:/run/systemd/system:ro
+
+# --- Durcissement ---
+SecurityLabelDisable=true
+DropCapability=ALL
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
