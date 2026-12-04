@@ -77,6 +77,9 @@ intro() {
 
   It writes nothing to /usr except one helper, and nothing to /etc except a
   single polkit rule. Uninstall puts everything back the way it was.
+
+  Along the way it will ask you one question: after how long of inactivity
+  the PC should power itself off.
 TXT
     printf '\n'
 }
@@ -108,17 +111,16 @@ MOOCH installer (must run as root).
 Usage: sudo ./install.sh [options]
 
 Options:
-  --idle-timeout SECS    Seconds of inactivity before the PC powers off
-                         (0 = never; default 60). Changeable later with
-                         "mooch set idle <secs>" - no root needed.
   --strata-image TAG     Force the Strata image tag (default: auto from GPU)
   --poweroff-backend B   auto (default) | polkit | none
   --dry-run              Detect everything and print the setup prompt, change nothing
   -h, --help             This help
 
+The installer asks one question: after how long of inactivity the PC should power
+itself off. You can change it any time later with:  mooch set idle <seconds>
+
 Examples:
   sudo ./install.sh
-  sudo ./install.sh --idle-timeout 300
   sudo ./install.sh --dry-run
 EOF
 }
@@ -131,8 +133,6 @@ parse_args() {
             --strata-image=*) STRATA_IMAGE="${1#*=}"; shift ;;
             --poweroff-backend) POWEROFF_BACKEND="${2:-}"; shift 2 ;;
             --poweroff-backend=*) POWEROFF_BACKEND="${1#*=}"; shift ;;
-            --idle-timeout) IDLE_TIMEOUT_ARG="${2:-}"; shift 2 ;;
-            --idle-timeout=*) IDLE_TIMEOUT_ARG="${1#*=}"; shift ;;
             --dry-run) DRY_RUN=1; shift ;;
             -h|--help) usage; exit 0 ;;
             *) die "unknown option: $1 (try --help)" ;;
@@ -367,17 +367,26 @@ apply_setting() {  # $1=KEY $2=VALUE  (idempotent rewrite of one key)
 }
 
 ask_settings() {
-    # Only when run from a real terminal (not a pipe) and not yet configured.
-    [ -t 0 ] || return 0
+    # Ask the one install-time question. Works even with "curl | bash" thanks to
+    # /dev/tty; falls back to the current/default value when there is no terminal.
     [ "$DRY_RUN" = 1 ] && return 0
-    [ -n "$IDLE_TIMEOUT_ARG" ] && return 0
-    [ -e "$SHARED_DIR/settings.conf" ] && return 0
-    local ans=""
-    printf '\n  %sOne quick setting:%s after how many seconds of inactivity (with\n' "$C_CYAN" "$C_OFF"
-    printf '  nobody logged in) should the gaming PC power itself off?  [60; 0 = never] '
-    read -r ans || ans=""
-    case "$ans" in ''|*[!0-9]*) : ;; *) IDLE_TIMEOUT_ARG="$ans" ;; esac
-    printf '\n'
+    local current default ans
+    current="$(sed -n 's/^IDLE_TIMEOUT=//p' "$SHARED_DIR/settings.conf" 2>/dev/null | head -1)"
+    default="${current:-60}"
+    if [ -c /dev/tty ] && ( : < /dev/tty ) 2>/dev/null; then
+        printf '\n  %sOne question:%s after how many seconds of inactivity (nobody\n' "$C_CYAN" "$C_OFF" > /dev/tty
+        printf '  logged in) should the gaming PC power itself off?  [%s; 0 = never] ' "$default" > /dev/tty
+        read -r ans < /dev/tty || ans=""
+    else
+        warn "no terminal to ask on - keeping ${default}s (change later: mooch set idle <N>)"
+        ans=""
+    fi
+    case "$ans" in
+        '')       ans="$default" ;;
+        *[!0-9]*) warn "not a whole number - keeping ${default}s"; ans="$default" ;;
+    esac
+    IDLE_TIMEOUT_ARG="$ans"
+    ok "idle power-off after ${ans}s  (change later: mooch set idle <seconds>)"
 }
 
 # --- carry over a previous (differently-named) install ------------------------
@@ -567,8 +576,8 @@ main() {
     fi
 
     ensure_account
-    ask_settings
     migrate_legacy
+    ask_settings
     ensure_share
     deploy_files
     build_images

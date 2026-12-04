@@ -177,8 +177,8 @@ mooch set idle 0             # never power off automatically
 mooch set clients 192.168.1.20,127.0.0.1
 ```
 
-You can also set the delay at install time — `sudo ./install.sh --idle-timeout 300` — or from
-the GUI (**MOOCH → Settings**).
+The installer asks for this delay during install, and you can change it any time afterwards —
+from the CLI or the GUI (**MOOCH → Settings**).
 
 ## Requirements
 
