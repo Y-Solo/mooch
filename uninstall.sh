@@ -40,10 +40,21 @@ fi
 
 echo "[uninstall] 3/4 disabling linger and removing the '$LLM_USER' account"
 loginctl disable-linger "$LLM_USER" 2>/dev/null || true
-sleep 1
-userdel -r "$LLM_USER" 2>/dev/null || true
+# disable-linger does NOT stop the account's own systemd manager: userdel would
+# then fail with "user is currently used by process". Stop it and wait.
+if [ -n "$uid" ]; then
+    loginctl terminate-user "$LLM_USER" 2>/dev/null || true
+    systemctl stop "user@$uid.service" 2>/dev/null || true
+    for _ in $(seq 1 20); do [ ! -d "/run/user/$uid" ] && break; sleep 0.5; done
+fi
 rm -rf "$LLM_HOME" 2>/dev/null || true
 [ -n "$uid" ] && rm -rf "/run/user/$uid" 2>/dev/null || true
+if id "$LLM_USER" >/dev/null 2>&1; then
+    userdel -r "$LLM_USER" 2>/dev/null || userdel "$LLM_USER" 2>/dev/null || true
+    if id "$LLM_USER" >/dev/null 2>&1; then
+        echo "  !! the '$LLM_USER' account survived - remove it with:  sudo userdel -r $LLM_USER" >&2
+    fi
+fi
 
 echo "[uninstall] 4/4 cleaning up"
 rm -f "$POLKIT_RULE"
