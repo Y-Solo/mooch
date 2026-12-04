@@ -268,7 +268,12 @@ render_vars_for() {  # $1 = engine, $2 = model reference
     # descriptor has to drop it silently - which is how a fresh install ended up on setup.py's
     # own 32K default instead of the context this CLI advertises. 262144 is the model's
     # trained limit (the GGUF says so), so no RoPE scaling is needed either.
-    R_CONTEXT="${R_CONTEXT:-262144}"; R_KV="${R_KV:-q4_0}"; R_VISION="${R_VISION:-off}"
+    # q8_0, not q4_0: on a strata-poly model q8_0 halves the KV cache's VRAM with answers that do
+    # not move (docs/Q8_KV.md, measured bit-for-bit on the qwen35moe family), and setup.py writes
+    # it into the model's config. q4_0 is not one of the formats the poly engine reads for these
+    # models, so it was ignored in silence and the engine ran fp16 - the most expensive one.
+    # Gemma 4 wants int8/int8k; setup.py says so and goes on with fp16, so q8_0 stays a safe default.
+    R_CONTEXT="${R_CONTEXT:-262144}"; R_KV="${R_KV:-q8_0}"; R_VISION="${R_VISION:-off}"
     R_STORE="/data"
     R_FLAVOR="$(gpu_flavor "$engine")"
     R_CUDA_ARCH="$(gpu_cuda_arch)"
@@ -380,7 +385,7 @@ write_conf() {  # $1 = the raw model reference
     local ref="$1" fam mod ctx kv vis
     fam="${ref%%/*}"; mod="${ref#*/}"; [ "$mod" = "$ref" ] && mod=""
     ctx="$(read_key CONTEXT)"; kv="$(read_key KV)"; vis="$(read_key VISION)"
-    ctx="${ctx:-262144}"; kv="${kv:-q4_0}"; vis="${vis:-off}"
+    ctx="${ctx:-262144}"; kv="${kv:-q8_0}"; vis="${vis:-off}"
     {
         echo "# Managed by MOOCH - change with: mooch pull <model>"
         echo
