@@ -620,6 +620,8 @@ ${C_GREEN}  +-------------------------------------------------------------+${C_O
   ${C_CYAN}Try it:${C_OFF}
     mooch pull <family>/<model>   pick a model - no root, downloads on first start
     mooch status                  see what is running
+    mooch ls                      what is stored on disk, and how much it weighs
+    mooch rm <name>               delete a stored model (no root)
     mooch config                  show settings;  mooch set idle <s>  to change them
     mooch restart                 restart the LLM and controller
     mooch uninstall               remove MOOCH from this PC
