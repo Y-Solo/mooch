@@ -53,6 +53,55 @@ language model, it never leaves crumbs on the counter, and it pays you in saved 
 23:40  You shut down for the day.                     -> everything is already asleep
 ```
 
+## The bigger picture: shrink the baseline
+
+The interesting number in a home is not the peak draw. It is the *baseline* — the watts you pay
+for every hour of every day, whether anyone is home or not.
+
+Modern homes are quietly filling up with always-on boxes: a NAS, a homelab host, a home
+automation server. Increasingly that means one small Proxmox machine you already leave running —
+and plenty of them run on an **Intel N100 or similar**, idling somewhere around ten watts. A
+night light with opinions.
+
+Put an agent on that box and it gets quietly useful: one command spins up a **Hermes Agent**
+LXC (community-maintained helper below), and now you have an assistant that is always there, for
+the price of a lightbulb.
+
+That tiny box cannot run a serious model, and it should not try. This is where MOOCH does its
+part: the small, always-on agent **wakes the gaming PC only when a real model is needed**, gets
+its answer, and the big machine goes straight back to sleep.
+
+Two machines, each doing what it is good at:
+
+- the small one never sleeps, and barely sips;
+- the big one only wakes to work.
+
+The result is a home whose power floor stays where you set it — and a 400-watt GPU that runs when
+it earns its keep, not because leaving it on was the path of least resistance.
+
+```bash
+# On your Proxmox host — one command, community-maintained helper:
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/community-scripts/ProxmoxVE/main/ct/hermesagent.sh)"
+```
+
+Then point that agent's local model at MOOCH (see Hermes Agent's *Local Models* guide).
+
+- Hermes Agent docs: <https://hermes-agent.nousresearch.com/docs>
+- Proxmox helper script: <https://community-scripts.org/scripts/hermesagent>
+
+## And the part nobody should skip: privacy
+
+A local model is not only about watts.
+
+An agent like Hermes holds your files, your memory, your calendar, your logins, your home. It
+knows a great deal about you, and it is trusted with a great deal of access. Sending every one of
+those thoughts to a data centre owned by one of the largest companies on Earth is, let us say, an
+interesting trade.
+
+Running the model at home keeps the thinking at home. The agent's memory stays on your disk, the
+questions never leave your LAN, and there is no meter ticking in the background. Your gaming PC
+may be moonlighting — but it is moonlighting *for you*.
+
 ## Quick start
 
 Needs a Linux machine with a recent podman and a compatible GPU (see *Requirements*). On a fresh
