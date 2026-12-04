@@ -10,6 +10,12 @@ STORE="$CTRL_DIR/data"
 STORE_ROOT="$STORE/Strata-data"     # where the engine keeps what it downloaded
 PORT="${MOOCH_PORT:-8081}"
 HOST="${MOOCH_HOST:-127.0.0.1}"
+TRY_UNIT="mooch-try.service"
+TRY_ENV="${MOOCH_TRY_ENV:-$HOME/.config/mooch/try.env}"
+TRY_CONTAINER="mooch-try"
+TRY_PORT="${MOOCH_TRY_PORT:-8090}"
+TRY_KEY="mooch-try-local"           # loopback only; a fixed local key is enough
+LLM_USER="${MOOCH_LLM_USER:-llm}"
 umask 002
 # Stable, machine-readable output (sizes as "9.0M", not "9,0M").
 export LC_ALL=C
@@ -25,11 +31,13 @@ Usage:
   mooch current                 show the active model
   mooch ls                      what the engine has stored on disk (with sizes)
   mooch rm <name>               delete a stored model (no root, asks first)
+  mooch try [<family>/<model>]  run Strata in YOUR session to test/compare (no root)
+  mooch try --stop              stop that test instance
   mooch status                  controller health + models (JSON)
   mooch config                  show the runtime settings (idle timeout, clients)
   mooch set idle <seconds>      power off after N seconds idle (0 = never)
   mooch set clients <ip,ip,...> addresses allowed to reach the API
-  mooch logs                    follow the controller log
+  mooch logs                    follow the LLM + controller log
   mooch restart                 restart the LLM and controller (needs sudo)
   mooch uninstall               remove MOOCH from this PC (needs sudo)
   mooch help
@@ -42,13 +50,21 @@ EOF
 
 read_key() { [ -r "$CONF" ] && sed -n "s/^$1=//p" "$CONF" | head -1 || true; }
 
+# Everything that reads or writes the shared control dir needs the "mooch" group
+# to be active in this login session - which only happens after a re-login.
+require_group() {
+    [ -d "$CTRL_DIR" ] || die "$CTRL_DIR not found (is MOOCH installed?)"
+    [ -r "$CTRL_DIR" ] && [ -w "$CTRL_DIR" ] || die \
+        "$CTRL_DIR is not reachable: you are not in the 'mooch' group in this session yet. Log out and back in (or run: newgrp mooch), then retry."
+}
+
 validate_clients() {  # $1 = comma-separated list of IP addresses (IPv4 or IPv6)
     local tok o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
     local -a toks
     IFS=',' read -ra toks <<< "$1"
     for tok in "${toks[@]}"; do
         # IPv4: exactly four octets, each 0-255.
-        if grep -qE "^(${o}\.){3}${o}$" <<< "$tok"; then
+        if grep -qE "^(${o}\\.){3}${o}$" <<< "$tok"; then
             continue
         fi
         # IPv6: hex digits and colons only, at least two colons, no ":::",
@@ -93,6 +109,7 @@ cmd_rm() {  # $1 = a name from "mooch ls" (or family/model)
     [ -n "$name" ] || die "usage: mooch rm <name>   (see: mooch ls)"
     name="${name##*/}"               # also accept "family/model", like mooch pull
     case "$name" in ""|*[!A-Za-z0-9._+-]*) die "name may only contain A-Za-z0-9._+-" ;; esac
+    require_group
     [ -d "$STORE_ROOT" ] || die "$STORE_ROOT not found (is MOOCH installed?)"
     local -a hits=()
     while IFS= read -r e; do [ -n "$e" ] && hits+=("$e"); done < <(
@@ -130,18 +147,96 @@ cmd_pull() {
     local fam="${ref%%/*}" mod="${ref#*/}"
     case "$fam" in ""|*[!A-Za-z0-9._+-]*) die "family may only contain A-Za-z0-9._+-" ;; esac
     case "$mod" in ""|*[!A-Za-z0-9._+-]*) die "model may only contain A-Za-z0-9._+-" ;; esac
-    [ -d "$CTRL_DIR" ] || die "$CTRL_DIR not found (is MOOCH installed?)"
-    [ -w "$CTRL_DIR" ] || die "$CTRL_DIR is not writable - add yourself to the 'mooch' group, then re-login"
+    require_group
     write_conf "$fam" "$mod"; add_known "$ref"
     echo "Requested: $fam / $mod"
-    echo "The AI is restarting and will download it."
-    echo "Watch:  journalctl --user -M llm@ -u llm -f"
+    echo "The LLM downloads it at its next start (or, now and in your session: mooch try $fam/$mod)."
+    echo "Watch:  mooch logs"
+}
+
+# --- run Strata in the user's OWN session (testing / comparing) ----------------
+# A systemd *user* service (Quadlet) bound to the graphical session: it is stopped
+# and releases the GPU the moment you log out. Same image, same model store and
+# same settings as the LLM session - what you settle on here is what the LLM
+# session will serve.
+#
+# The container reaches the shared store through the "mooch" group, which is
+# passed in with keep-groups. That group must be present in the *systemd session*
+# (the manager), which only holds the groups it had when it started - so a full
+# re-login (or a reboot) after the install is what makes 'mooch try' work.
+manager_has_group() {
+    local gid pid
+    gid="$(getent group mooch | cut -d: -f3 || true)"
+    [ -n "$gid" ] || return 1
+    pid="$(ps -u "$(id -u)" -o pid=,args= 2>/dev/null | awk '/systemd --user/ && !/awk/ {print $1; exit}')"
+    [ -n "$pid" ] || return 1
+    awk -v g="$gid" '/^Groups:/{for(i=2;i<=NF;i++) if($i==g) exit 0} END{exit 1}' "/proc/$pid/status"
+}
+
+cmd_try() {
+    command -v systemctl >/dev/null 2>&1 || die "systemctl not found"
+    case "${1:-}" in
+        --stop|-s)
+            if systemctl --user is-active --quiet "$TRY_UNIT" 2>/dev/null; then
+                systemctl --user stop "$TRY_UNIT" && echo "stopped ${TRY_CONTAINER}."
+            else
+                echo "nothing to stop (${TRY_CONTAINER} is not running)."
+            fi
+            return 0 ;;
+    esac
+    local unitfile="$HOME/.config/containers/systemd/mooch-try.container"
+    [ -r "$unitfile" ] || die "the 'try' unit is not installed - re-run the installer to add it"
+    require_group
+    manager_has_group || die \
+        "your systemd session does not carry the 'mooch' group yet, so the container could not reach the store.
+  Fix it once: log out fully and back in (or reboot). 'newgrp' alone is not enough for a service."
+
+    # Model: explicit <family>/<model>, else the active one.
+    local ref="${1:-}" fam mod ctx kv vis
+    if [ -n "$ref" ]; then
+        case "$ref" in */*) ;; *) die "expected <family>/<model>, e.g. inkling-2-mini/SQ-10" ;; esac
+        fam="${ref%%/*}"; mod="${ref#*/}"
+    else
+        fam="$(read_key FAMILY)"; mod="$(read_key MODEL)"
+    fi
+    [ -n "$fam" ] && [ -n "$mod" ] || die "no model selected (run: mooch pull <family>/<model>)"
+    ctx="$(read_key CONTEXT)"; kv="$(read_key KV)"; vis="$(read_key VISION)"
+    ctx="${ctx:-256k}"; kv="${kv:-q4_0}"; vis="${vis:-off}"
+
+    mkdir -p "$(dirname "$TRY_ENV")"
+    {
+        echo "# Written by 'mooch try' - the model this test instance runs."
+        echo "FAMILY=$fam"
+        echo "MODEL=$mod"
+        echo "CONTEXT=$ctx"
+        echo "KV=$kv"
+        echo "VISION=$vis"
+        echo "API_KEY=$TRY_KEY"
+    } > "$TRY_ENV.tmp"
+    mv "$TRY_ENV.tmp" "$TRY_ENV"
+
+    # The unit may be new (first run), or its home only just mounted: make sure
+    # systemd has seen it.
+    systemctl --user daemon-reload 2>/dev/null || true
+    systemctl --user start "$TRY_UNIT" || die "could not start ${TRY_UNIT} (see: journalctl --user -u ${TRY_UNIT})"
+
+    echo "Model   : $fam / $mod"
+    echo "Started : $TRY_CONTAINER (your session, GPU)"
+    echo "Endpoint: http://127.0.0.1:${TRY_PORT}/v1   (OpenAI-compatible)"
+    echo "Key     : $TRY_KEY"
+    echo "Logs    : journalctl --user -u ${TRY_UNIT} -f"
+    echo "Stop    : mooch try --stop"
+    echo
+    echo "It holds the GPU while it runs and stops when you log out. The first start"
+    echo "downloads the model if it is not in the library yet."
 }
 
 case "${1:-help}" in
     pull)    shift; cmd_pull "${1:-}" ;;
+    try)     shift; cmd_try "${1:-}" ;;
     current) printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)" ;;
     ls)
+        require_group
         printf 'active: %s/%s\n' "$(read_key FAMILY)" "$(read_key MODEL)"
         if [ -d "$STORE_ROOT" ] && [ -n "$(ls -A "$STORE_ROOT" 2>/dev/null)" ]; then
             echo "$STORE_ROOT — $(du -sh "$STORE_ROOT" 2>/dev/null | cut -f1 || true) used:"
@@ -167,8 +262,7 @@ case "${1:-help}" in
         ;;
     set)
         shift
-        [ -d "$CTRL_DIR" ] || die "$CTRL_DIR not found (is MOOCH installed?)"
-        [ -w "$CTRL_DIR" ] || die "$CTRL_DIR is not writable - add yourself to the 'mooch' group, then re-login"
+        require_group
         case "${1:-}" in
             idle)
                 [ -n "${2:-}" ] || die "usage: mooch set idle <seconds>"
@@ -186,7 +280,14 @@ case "${1:-help}" in
             *) die "usage: mooch set idle <seconds> | mooch set clients <ip,ip,...>" ;;
         esac
         ;;
-    logs)  journalctl --user -M llm@ -u llm-controller -f ;;
+    logs)
+        # The controller and the LLM run as the "llm" account: read its journal by
+        # UID (no root, no "machinectl"). This follows both services.
+        local uid
+        uid="$(id -u "$LLM_USER" 2>/dev/null || true)"
+        [ -n "$uid" ] || die "the '${LLM_USER}' account does not exist (is MOOCH installed?)"
+        exec journalctl _UID="$uid" -f
+        ;;
     restart)
         exec sudo /usr/local/bin/mooch-admin restart
         ;;

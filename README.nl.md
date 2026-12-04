@@ -58,6 +58,7 @@ abonnementen.
 14:30  Je mini-pc die altijd aan staat heeft een antwoord nodig. -> hij wekt de pc, die het model laadt,
                                                                     antwoordt en weer in slaap valt
 21:04  Je komt thuis en logt in om te spelen.                    -> de AI stopt meteen; de GPU is van jou
+22:40  Je logt uit en gaat naar bed.                             -> de AI komt stilletjes terug, geen herstart nodig
 ```
 
 ## Het grotere plaatje: de basislast verlagen
@@ -201,6 +202,29 @@ mooch rm inkling-2-mini-SQ-15  # verwijderen (vraagt eerst)
 
 Voer ze uit op de gaming-pc: dat is de machine die de modellen bevat. Ze worden bij de eerste start gedownload en het wisselen werkt zonder herstart. Vermelden en verwijderen vragen ook geen `root`.
 
+## Een model uitproberen in je eigen sessie
+
+`mooch try` draait de *zelfde* Strata in je eigen sessie, op dezelfde modelopslag en met dezelfde
+instellingen — zodat je een model kunt benchmarken, of afstellen, terwijl je achter het toetsenbord
+zit, en de LLM-sessie daarna precies serveert wat je hebt gekozen:
+
+```bash
+mooch try inkling-2-mini/SQ-10   # start het in je sessie (GPU); print het endpoint en de sleutel
+mooch try --stop                 # stop het
+```
+
+Het is een gewone rootless container, gedraaid als een kleine **systemd-gebruikersservice gebonden aan
+je grafische sessie**: het endpoint is `http://127.0.0.1:8090/v1` (OpenAI-compatibel) en hij wordt
+**automatisch gestopt wanneer je uitlogt**, waarmee de GPU meteen teruggaat naar de LLM-sessie — die
+vanzelf hervat, geen herstart. Hij houdt de GPU vast zolang hij draait, dus draai hem niet naast de
+LLM-sessie (die toch gepauzeerd is terwijl je ingelogd bent). De eerste run trekt de Strata-image naar
+je eigen opslag (~1,3 GB) en downloadt het model als het nog niet in de bibliotheek staat.
+
+> **Eenmalige afwerking.** `mooch try` bereikt de gedeelde opslag via de groep `mooch`, en die groep
+> moet aanwezig zijn in je *systemd-sessie* — wat pas gebeurt na een volledige herlogin. Dus, één keer
+> na installatie: log uit en weer in (of herstart). Een gewone `newgrp` is niet genoeg voor de service.
+> Als de groep ontbreekt, zegt `mooch try` dat ronduit in plaats van stilletjes te falen.
+
 ## Instellingen (geen root, geen herstart)
 
 Twee knoppen doen er dagelijks toe, en beide staan in een gewoon bestand dat je zonder `sudo` kunt
@@ -212,7 +236,7 @@ mooch set idle 300           # na 5 minuten inactiviteit uitschakelen (standaard
 mooch set idle 0             # nooit automatisch uitschakelen
 mooch set clients 192.168.1.20,127.0.0.1
 mooch status                 # draait het, en wat de externe agent mag vragen
-mooch logs                   # het controllerlog volgen
+mooch logs                   # het LLM- en controllerlog volgen
 ```
 
 De installer vraagt deze vertraging tijdens de installatie; wijzig hem later wanneer je wilt met

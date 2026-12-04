@@ -46,6 +46,12 @@ sec "2. Deployed files"
 for f in "$UNIT_DIR/llm.container" "$UNIT_DIR/llm-controller.container" "$CFG" "$ADMIN"; do
     [ -f "$f" ] && ok "$f" || ko "$f MISSING"
 done
+if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+    H="$(getent passwd "$SUDO_USER" | cut -d: -f6)"
+    [ -f "$H/.config/containers/systemd/mooch-try.container" ] \
+        && ok "$H/.config/containers/systemd/mooch-try.container (mooch try)" \
+        || inf "mooch-try unit absent (mooch try unavailable)"
+fi
 # Optional: absent when --poweroff-backend=none, or when polkit is not installed.
 [ -f "$POLKIT" ] && ok "$POLKIT" || inf "$POLKIT absent (idle power-off disabled)"
 [ -d "$SHARED" ] && ok "$SHARED ($(stat -c '%A %U:%G' "$SHARED"))" || ko "$SHARED MISSING"
@@ -63,7 +69,7 @@ as_llm podman images --format '  {{.Repository}}:{{.Tag}}  ({{.Size}})' 2>/dev/n
 
 sec "4. systemd units (user $LLM_USER)"
 u list-units 'llm*' --all --no-pager 2>/dev/null | sed 's/^/  /'
-u is-active llm.service >/dev/null 2>&1 && ok "llm.service ACTIVE" || inf "llm.service inactive"
+u is-active llm.service >/dev/null 2>&1 && ok "llm.service ACTIVE (Strata runs unless a flag is set)" || inf "llm.service inactive"
 u is-active llm-controller.service >/dev/null 2>&1 && ok "llm-controller.service ACTIVE" || ko "llm-controller.service INACTIVE"
 
 sec "5. Containers (account $LLM_USER)"
@@ -93,7 +99,8 @@ fi
 
 sec "10. Boot & runtime state"
 inf "default target: $(systemctl get-default)"
-[ -e "$SHARED/stop" ] && inf "stop flag PRESENT (LLM cut for this boot)" || inf "no stop flag (LLM allowed)"
+[ -e "$SHARED/stop" ] && inf "stop flag PRESENT (a human is logged in -> LLM paused)" || inf "no stop flag (LLM allowed)"
+[ -e "$SHARED/try" ] && inf "try flag PRESENT (a 'mooch try' instance holds the GPU)" || inf "no try flag"
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
     H="$(getent passwd "${SUDO_USER:-$(id -un)}" | cut -d: -f6 || true)"
     inf "human home perms: $(stat -c '%A %U' "$H" 2>/dev/null)"
@@ -119,4 +126,5 @@ printf '\n\033[1m=== SUMMARY ===\033[0m\n'
 [ "$KO_N" -eq 0 ] && printf '  \033[32mAll good.\033[0m\n' || printf '  \033[31m%d check(s) failed.\033[0m\n' "$KO_N"
 echo
 echo "Reminder — the full end-to-end cycle is:"
-echo "  reboot -> greeter -> LLM starts and loads -> login -> LLM cut -> idle -> power-off."
+echo "  reboot -> greeter -> LLM starts and loads -> login -> LLM paused ->"
+echo "  logout -> LLM resumes -> idle -> power-off."

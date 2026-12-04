@@ -59,6 +59,10 @@ if [ "$CALLER" != root ]; then
     home="$(getent passwd "$CALLER" | cut -d: -f6)"
     if [ -n "$home" ]; then
         rm -f "$home/.local/bin/mooch"
+        # The per-user "try" Quadlet + its env file (installed without root).
+        rm -f "$home/.config/containers/systemd/mooch-try.container"
+        rm -f "$home/.config/mooch/try.env"
+        systemctl --user -M "${CALLER}@.host" daemon-reload 2>/dev/null || true
     fi
 fi
 gpasswd -d "$CALLER" "$LLM_GROUP" >/dev/null 2>&1 || true

@@ -58,6 +58,7 @@ językowy, nigdy nie zostawia okruszków na blacie i płaci ci w zaoszczędzonyc
 14:30  Twoj mini-PC (zawsze wlaczony) potrzebuje odpowiedzi.      -> budzi komputer, ktory laduje model,
                                                                      odpowiada i wraca do snu
 21:04  Wracasz do domu i logujesz sie, by pograc.                 -> AI zatrzymuje sie natychmiast; GPU jest twoje
+22:40  Wylogowujesz sie i idziesz spac.                           -> AI po cichu wraca, bez restartu
 ```
 
 ## Szerszy obraz: obniżenie zużycia bazowego
@@ -198,6 +199,29 @@ mooch rm inkling-2-mini-SQ-15  # usuń (pyta o potwierdzenie)
 
 Uruchom je na komputerze do gier: to maszyna, która trzyma modele. Pobierają się przy pierwszym starcie, a przełączenie działa bez restartu. Wylistowanie i usuwanie też nie wymagają `root`.
 
+## Wypróbowanie modelu we własnej sesji
+
+`mooch try` uruchamia *tę samą* Strata w twojej sesji, na tym samym magazynie modeli i z tymi samymi
+ustawieniami — dzięki temu możesz zrobić benchmark modelu albo go dostroić, siedząc przy klawiaturze, a
+sesja LLM będzie potem serwować dokładnie to, na czym się zatrzymałeś:
+
+```bash
+mooch try inkling-2-mini/SQ-10   # uruchom w swojej sesji (GPU); wypisze endpoint i klucz
+mooch try --stop                 # zatrzymaj
+```
+
+To zwykły kontener bez uprawnień, uruchamiany jako mała **usługa użytkownika systemd przypisana do twojej
+sesji graficznej**: endpoint to `http://127.0.0.1:8090/v1` (zgodny z OpenAI), a jest **zatrzymywany
+automatycznie, gdy się wylogujesz**, oddając GPU od razu sesji LLM — która wznawia działanie sama, bez
+restartu. Trzyma GPU, dopóki działa, więc nie uruchamiaj go obok sesji LLM (która i tak jest wstrzymana,
+gdy jesteś zalogowany). Pierwsze uruchomienie ściąga obraz Strata do twojej własnej pamięci (~1,3 GB) i
+pobiera model, jeśli jeszcze nie ma go w bibliotece.
+
+> **Jednorazowe dokończenie.** `mooch try` sięga do współdzielonego magazynu przez grupę `mooch`, a ta
+> grupa musi być obecna w twojej *sesji systemd* — co następuje dopiero po pełnym ponownym zalogowaniu.
+> Więc raz po instalacji: wyloguj się i zaloguj ponownie (albo zrestartuj). Samo `newgrp` nie wystarczy
+> dla tej usługi. Jeśli grupy brakuje, `mooch try` powie o tym wprost, zamiast po cichu zawieść.
+
 ## Ustawienia (bez roota, bez restartu)
 
 Dwa pokrętła liczą się na co dzień, a oba mieszkają w zwykłym pliku, który możesz zmienić bez `sudo` —
@@ -209,7 +233,7 @@ mooch set idle 300           # wylacz po 5 minutach bezczynnosci (domyslnie: 60)
 mooch set idle 0             # nigdy nie wylaczaj automatycznie
 mooch set clients 192.168.1.20,127.0.0.1
 mooch status                 # czy działa, i o co może prosić zdalny agent
-mooch logs                   # śledzić dziennik kontrolera
+mooch logs                   # śledzić dziennik LLM + kontrolera
 ```
 
 Instalator pyta o ten czas podczas instalacji; zmień go później w dowolnym momencie przez

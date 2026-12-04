@@ -61,6 +61,7 @@ abonnements économisés.
 14:30  Ton mini-PC toujours allumé a besoin d'une réponse.        -> il réveille le PC, qui charge le
                                                                      modèle, répond, puis se rendort
 21:04  Tu rentres et te connectes pour jouer.                     -> l'IA s'arrête net ; le GPU est à toi
+22:40  Tu te déconnectes et tu vas te coucher.                    -> l'IA revient en silence, sans redémarrage
 ```
 
 ## La vue d'ensemble : réduire le talon
@@ -205,6 +206,30 @@ mooch rm inkling-2-mini-SQ-15  # supprimer (demande confirmation)
 
 À lancer sur le PC gamer : c'est lui qui garde les modèles. Ils se téléchargent au premier démarrage, et le changement prend effet sans redémarrage. Lister et supprimer ne demandent pas de `root` non plus.
 
+## Essayer un modèle dans ta propre session
+
+`mooch try` lance la *même* Strata dans ta session, sur le même store et avec les mêmes réglages :
+tu peux donc tester un modèle (ou un réglage) en étant devant l'écran, et la session LLM servira
+ensuite exactement ce que tu as retenu :
+
+```bash
+mooch try inkling-2-mini/SQ-10   # lancer dans ta session (GPU) ; affiche l'endpoint et la clé
+mooch try --stop                 # arrêter
+```
+
+C'est un simple conteneur rootless, lancé comme un petit **service systemd lié à ta session
+graphique** : l'endpoint est `http://127.0.0.1:8090/v1` (compatible OpenAI) et il est **arrêté
+automatiquement à ta déconnexion**, rendant aussitôt le GPU à la session LLM — qui reprend d'elle-même,
+sans redémarrage. Il occupe le GPU tant qu'il tourne : ne le fais pas tourner en même temps que la
+session LLM (qui, de toute façon, est en pause quand tu es connecté). Au premier lancement tu tires
+l'image Strata dans ton propre stockage (~1,3 Go), et le modèle est téléchargé s'il n'est pas déjà là.
+
+> **À finir une seule fois.** `mooch try` atteint le store partagé via le groupe `mooch`, et ce
+> groupe doit être présent dans ta *session systemd* — ce qui n'arrive qu'après une reconnexion
+> complète. Donc, une fois après l'installation : déconnecte-toi et reconnecte-toi (ou redémarre).
+> Un simple `newgrp` ne suffit pas pour le service. Si le groupe manque, `mooch try` le dit
+> clairement au lieu d'échouer en silence.
+
 ## Réglages (sans root, sans redémarrage)
 
 Deux leviers comptent au quotidien, et les deux vivent dans un simple fichier que tu peux modifier
@@ -216,7 +241,7 @@ mooch set idle 300           # éteindre après 5 min d'inactivité (défaut : 6
 mooch set idle 0             # ne jamais éteindre automatiquement
 mooch set clients 192.168.1.20,127.0.0.1
 mooch status                 # est-ce que ça tourne, et ce que l'agent distant peut demander
-mooch logs                   # suivre le journal du contrôleur
+mooch logs                   # suivre le journal du LLM + du contrôleur
 ```
 
 L'installeur demande ce délai pendant l'installation ; modifie-le ensuite à tout moment avec

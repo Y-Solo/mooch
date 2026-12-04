@@ -39,3 +39,14 @@ Immutable systems: if `podman` is present, nothing else needs layering — the C
   polkit rule and the Wake-on-LAN link → survives `rpm-ostree`, `bootc`, `apt`, `pacman` upgrades.
 - Container images are pinned (never `:latest`).
 - The installer is **idempotent**: re-run it after any major upgrade to re-verify.
+
+## The per-user "try" service
+
+`mooch try` installs one extra **user** Quadlet (`~/.config/containers/systemd/mooch-try.container`)
+and nothing else — no package, no image layer, no system file. It is bound to the graphical session
+(`PartOf=graphical-session.target`), so it stops when you log out even on a system with **lingering**
+enabled, and it never survives the session.
+
+One caveat: the container reaches the shared store through the `mooch` group, and that group must be
+present in your **systemd session** — which happens only after a full re-login (or a reboot), not
+with `newgrp` alone. If the group is missing, `mooch try` says so plainly instead of failing quietly.

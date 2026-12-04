@@ -1,0 +1,48 @@
+# Quadlet — the "try" container: the SAME Strata, in YOUR session, to test or
+# compare a model while you are at the keyboard. Generates the user unit
+# "mooch-try.service".
+#
+# It is bound to the graphical session (PartOf=graphical-session.target), so it
+# is stopped when you log out — even if lingering is enabled for your account —
+# and it releases the GPU at once. There is NO [Install] section on purpose: it
+# starts on demand (mooch try), never at login.
+#
+# The image tag is filled in by install.sh (it depends on your GPU), so this
+# file always runs the exact same Strata as the LLM session.
+[Unit]
+Description=MOOCH — Strata in your session (test / compare a model)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Container]
+ContainerName=mooch-try
+Image=@STRATA_IMAGE@
+EnvironmentFile=%h/.config/mooch/try.env
+
+# NVIDIA GPU via CDI (same as the LLM session).
+AddDevice=nvidia.com/gpu=all
+# Pass your supplementary groups (the "mooch" group) into the container so it can
+# reach the shared model store. crun only. NOTE: the group must be present in
+# your *systemd* session — see the installer's closing note (one re-login).
+GroupAdd=keep-groups
+
+# Loopback only — never the LAN.
+PublishPort=127.0.0.1:8090:8080
+
+# Same model store as the LLM session, so what you settle on here is what the
+# LLM session will serve.
+Volume=/var/lib/mooch/data:/data
+
+PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1 --umask=0002
+
+# See llm.container for why SELinux separation is off (the store is written by
+# the host user as well).
+SecurityLabelDisable=true
+
+[Service]
+# Give the engine time to release the GPU before systemd escalates to SIGKILL.
+TimeoutStopSec=120
+# The "try" flag tells the LLM session to keep the GPU free while this runs; it
+# is removed however the unit stops (cleanly or not).
+ExecStartPre=/bin/sh -c 'touch /var/lib/mooch/try'
+ExecStopPost=/bin/sh -c 'rm -f /var/lib/mooch/try'

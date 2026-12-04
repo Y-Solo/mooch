@@ -447,21 +447,41 @@ install_admin() {
     ok "/usr/local/bin/mooch-admin"
 }
 
-# --- per-user tools: CLI + GUI in ~/.local (no root, immutable-friendly) ------
+# --- per-user tools: CLI + the "try" Quadlet in the user's home (no root) -----
 install_user_tools() {
     if [ -z "$CALLER" ] || [ "$CALLER" = root ]; then
-        warn "no SUDO_USER detected: skipping the per-user CLI/GUI"
+        warn "no SUDO_USER detected: skipping the per-user CLI and the 'try' unit"
         return 0
     fi
     local home; home="$(getent passwd "$CALLER" | cut -d: -f6 || true)"
     if [ -z "$home" ] || [ ! -d "$home" ]; then
-        warn "home of '$CALLER' not found: skipping the per-user CLI/GUI"
+        warn "home of '$CALLER' not found: skipping the per-user CLI and the 'try' unit"
         return 0
     fi
     log "Per-user tools for ${CALLER} (no root)"
     run install -d -o "$CALLER" -g "$CALLER" "$home/.local/bin"
     run install -m 0755 -o "$CALLER" -g "$CALLER" "$SELF/cli/mooch" "$home/.local/bin/"
     ok "mooch -> ${home}/.local/bin"
+    # The 'try' Quadlet: an on-demand Strata in the user's session (mooch try).
+    # The image tag depends on the GPU, so it is substituted here.
+    run install -d -o "$CALLER" -g "$CALLER" \
+        "$home/.config/containers/systemd" "$home/.config/mooch"
+    if [ "$DRY_RUN" = 1 ]; then
+        printf '    [dry-run] %s/.config/containers/systemd/mooch-try.container (Image=%s)\n' \
+            "$home" "$STRATA_IMAGE"
+    else
+        sed "s|@STRATA_IMAGE@|${STRATA_IMAGE}|g" "$SELF/quadlet/mooch-try.container" \
+            > "$home/.config/containers/systemd/mooch-try.container"
+        chown "$CALLER:$CALLER" "$home/.config/containers/systemd/mooch-try.container"
+        chmod 0644 "$home/.config/containers/systemd/mooch-try.container"
+    fi
+    ok "mooch-try -> ${home}/.config/containers/systemd (start with: mooch try)"
+    # 'mooch logs' reads the llm account's journal: grant read access without root.
+    if ! id -nG "$CALLER" 2>/dev/null | tr ' ' '\n' | grep -qx systemd-journal; then
+        run usermod -aG systemd-journal "$CALLER" \
+            || warn "could not add ${CALLER} to systemd-journal (mooch logs may need sudo)"
+    fi
+    ok "journal read access for ${CALLER} (systemd-journal group)"
 }
 
 # --- read a few values from the shipped config (used for the prompt) ---------
@@ -511,8 +531,9 @@ How it behaves (please respect this design):
     loading (keep retrying until your timeout).
   * Response header "X-LLM-State":
       - "free" : no human on the PC — the LLM is loading or serving.
-      - "busy" : a human is logged in — the LLM has been cut for this boot;
-                 STOP retrying (a 503 is expected until the PC is rebooted).
+      - "busy" : a human is logged in right now (the LLM is paused to give them
+                 the GPU). STOP retrying for now; it resumes by itself once
+                 nobody is at the keyboard, so a later attempt may succeed.
   * Every request under /v1/* rearms a ${IDLE_TIMEOUT} s idle timer.
     GET /health does NOT rearm it — use it for liveness only, never in a loop.
   * If nobody is logged in and no request arrives for ${IDLE_TIMEOUT} s, the PC
@@ -572,18 +593,22 @@ ${C_GREEN}  +-------------------------------------------------------------+${C_O
 
   ${C_CYAN}Try it:${C_OFF}
     mooch pull <family>/<model>   pick a model - no root, downloads on first start
+    mooch try [<family>/<model>]  run the same model in YOUR session, on the GPU
     mooch status                  see what is running
     mooch ls                      what is stored on disk, and how much it weighs
     mooch rm <name>               delete a stored model (no root)
     mooch config                  show settings;  mooch set idle <s>  to change them
+    mooch logs                    follow the LLM + controller log
     mooch restart                 restart the LLM and controller
     mooch uninstall               remove MOOCH from this PC
 
-  If your shell says "mooch: command not found", log out and back in.
-  You were also added to the "mooch" group, so you can manage models without
-  root — that too only takes effect after a re-login.
+  ${C_CYAN}One-time finish:${C_OFF} log out and back in (or reboot).
+  You were added to the "mooch" group, and to "systemd-journal" for the logs.
+  Both must be active in your shell AND in your systemd session before
+  'mooch try' can use the GPU — a plain 'newgrp' is not enough for the service,
+  so a full re-login (or a reboot) is the reliable way.
 
-  Logs      : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
+  Logs      : mooch logs
   Config    : ${CFG_DIR}/mooch.env
   Uninstall : mooch uninstall   (or: sudo ${SELF}/uninstall.sh)
 

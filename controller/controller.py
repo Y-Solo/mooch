@@ -7,9 +7,9 @@ Three roles:
      relays it to the LLM (http://127.0.0.1:8080). Also exposes GET /models and
      POST /models/select (the model catalogue / switch endpoint).
   2. Session watch: as soon as a human opens a session with a seat, it writes the
-     /ctrl/stop flag -> the LLM container stops itself (GPU handed back to the
-     desktop). The flag is never cleared: once the desktop is taken, the LLM stays
-     off until the next boot.
+     /ctrl/stop flag -> the LLM stops Strata (GPU handed back to the desktop).
+     When nobody is at the keyboard any more the flag is removed, so the LLM
+     starts serving again — no reboot needed.
   3. Idle: nobody logged in AND no request for IDLE_TIMEOUT seconds -> power off
      the PC (logind D-Bus PowerOff, covered by our single polkit rule).
 
@@ -41,10 +41,14 @@ ALLOWED      = {c.strip() for c in os.environ.get(
 
 CTRL_DIR    = "/ctrl"
 STOP_FLAG   = os.path.join(CTRL_DIR, "stop")
+TRY_FLAG    = os.path.join(CTRL_DIR, "try")   # a 'mooch try' instance holds the GPU
 MODELS_CONF = os.path.join(CTRL_DIR, "models.conf")
 KNOWN_LIST  = os.path.join(CTRL_DIR, "known.list")
 SETTINGS_CONF = os.path.join(CTRL_DIR, "settings.conf")
 POLL_SECS   = 3
+# Consecutive "no human session" polls before the LLM is allowed back: debounces a
+# fast logout/login so the GPU does not flap.
+HUMAN_CLEAR_POLLS = 2
 
 # Never buffer more than this from a client: an oversized body would otherwise
 # exhaust our memory. Chat payloads are a few hundred KB at most.
@@ -69,9 +73,10 @@ def touch():
 
 def llm_state():
     """State for the X-LLM-State header:
-       "busy" = a human is using the PC -> the LLM was cut on purpose (final);
+       "busy" = a human is using the PC (or a test instance holds the GPU) ->
+                the LLM was cut on purpose;
        "free" = nobody -> the LLM is loading OR answering (see /v1/models)."""
-    return "busy" if os.path.exists(STOP_FLAG) else "free"
+    return "busy" if (os.path.exists(STOP_FLAG) or os.path.exists(TRY_FLAG)) else "free"
 
 
 # --- runtime settings (group-writable, changed with no root; picked up live) --
@@ -225,13 +230,27 @@ def poweroff():
 
 
 def watch_loop():
+    no_human = 0
     while True:
         try:
             if human_session_present():
+                no_human = 0
                 if not os.path.exists(STOP_FLAG):
                     open(STOP_FLAG, "w").close()
                     logging.info("human logged in -> wrote %s: cutting the LLM", STOP_FLAG)
             else:
+                no_human += 1
+                # Nobody at the keyboard: let the LLM serve again (after a short
+                # debounce). The LLM supervisor starts Strata as soon as the flag
+                # is gone; the GPU is free by then (the test instance, if any,
+                # holds /ctrl/try and keeps it stopped).
+                if no_human >= HUMAN_CLEAR_POLLS and os.path.exists(STOP_FLAG):
+                    try:
+                        os.remove(STOP_FLAG)
+                        logging.info("no human session -> cleared %s: the LLM may serve again",
+                                     STOP_FLAG)
+                    except OSError as exc:
+                        logging.warning("cannot clear %s: %s", STOP_FLAG, exc)
                 idle = time.time() - _last_request
                 limit = idle_limit()
                 if limit > 0 and idle > limit:
@@ -429,11 +448,13 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    # Fresh boot: start with the flag cleared.
-    try:
-        os.remove(STOP_FLAG)
-    except OSError:
-        pass
+    # Fresh boot: start with both flags cleared (a stale /ctrl/try would hold the
+    # GPU forever).
+    for flag in (STOP_FLAG, TRY_FLAG):
+        try:
+            os.remove(flag)
+        except OSError:
+            pass
     logging.info("starting: port=%d LLM=%s:%d idle=%ds allowlist=%s token=%s",
                  PROXY_PORT, LLM_HOST, LLM_PORT, IDLE_TIMEOUT,
                  sorted(ALLOWED), "yes" if CLIENT_KEY else "no")

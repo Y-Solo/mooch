@@ -37,8 +37,10 @@ privileges at all. Uninstalling removes everything it created.
   `mooch` group can write to, so you can list and delete models without root.
 - The `llm-controller` container is the only one that sees the system bus (needed for `logind`).
   It is **also read-only**, with all capabilities dropped.
-- The LLM is cut when a human logs in by writing a **plain file** — there is no podman socket and
-  no container API.
+- The LLM is paused when a human logs in by writing a **plain file** (`/var/lib/mooch/stop`), and
+  resumed when nobody is at the keyboard — again by that plain file, so the AI comes back without a
+  reboot. A second flag (`/var/lib/mooch/try`, set only while `mooch try` runs) keeps the LLM off
+  the GPU the same way. There is no podman socket and no container API involved.
 - **SELinux separation is disabled** for both containers. That is deliberate: MOOCH needs three
   things the stock SELinux container policy denies, and each one is normally fixed by installing a
   policy module on the **host** (`semodule -i`, plus `semanage fcontext` for the shared directory):
@@ -58,8 +60,11 @@ privileges at all. Uninstalling removes everything it created.
 
 - **Install**: `root` once — create the `llm` account and the `mooch` group, enable linger, copy
   two Quadlet files, create one shared directory, install one polkit rule, one Wake-on-LAN link
-  and one helper. Nothing in `/usr` except the helper; nothing in `/etc` except those two files.
-- **Daily use**: none. `mooch` writes a group-writable file; the LLM restarts itself.
+  and one helper. It also drops one **per-user** Quadlet (`mooch-try`, in the human's own home,
+  started on demand by `mooch try`) and adds the human to `systemd-journal` so `mooch logs` needs
+  no root. Nothing in `/usr` except the helper; nothing in `/etc` except those two files.
+- **Daily use**: none. `mooch` writes a group-writable file; the LLM restarts itself. `mooch try`
+  runs as your own rootless container, bound to your graphical session, and needs no root either.
 - **Uninstall / restart**: from a terminal — `mooch uninstall` / `mooch restart` (they call
   `sudo mooch-admin ...`), or plainly `sudo ./uninstall.sh`. No custom passwordless rule.
 

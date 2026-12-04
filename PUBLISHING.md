@@ -11,6 +11,10 @@ Repo: `github.com/Y-Solo/mooch` · License: **MIT** · Language: **English**.
 > One thing changed along the way: the desktop GUI (zenity / `.desktop`) was dropped — MOOCH is
 > **terminal-only**. Where this document says "zenity panel", "GUI uninstaller" or "pkexec",
 > read "the `mooch` CLI" and `sudo mooch-admin`.
+>
+> **Also since the build:** the login-cut is no longer "for the whole boot" — the LLM resumes on
+> its own once nobody is at the keyboard, and a second flag (`try`) lets a test instance
+> (`mooch try`) hold the GPU in the user's own session. See the READMEs.
 
 ---
 

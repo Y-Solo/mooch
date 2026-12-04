@@ -59,6 +59,7 @@ modello linguistico, non lascia mai briciole sul piano di lavoro e ti paga in ab
 14:30  Il tuo mini-PC sempre acceso ha bisogno di risposta.   -> sveglia il PC, che carica il modello,
                                                                 risponde e torna a dormire
 21:04  Torni a casa e fai l'accesso per giocare.              -> l'IA si ferma di colpo; la GPU e tua
+22:40  Esci e vai a letto.                                    -> l'IA torna silenziosamente, senza riavvio
 ```
 
 ## Il quadro generale: ridurre il consumo di base
@@ -200,6 +201,30 @@ mooch rm inkling-2-mini-SQ-15  # cancellare (chiede conferma)
 
 Eseguili sul PC da gaming: è la macchina che custodisce i modelli. Si scaricano al primo avvio e il passaggio ha effetto senza riavvio. Anche elencare e cancellare non richiedono `root`.
 
+## Provare un modello nella tua sessione
+
+`mooch try` esegue lo *stesso* Strata nella tua sessione, sullo stesso archivio di modelli e con le
+stesse impostazioni — così puoi mettere alla prova un modello, o metterlo a punto, mentre sei alla
+tastiera, e la sessione LLM servirà poi esattamente ciò su cui ti sei fermato:
+
+```bash
+mooch try inkling-2-mini/SQ-10   # avvialo nella tua sessione (GPU); stampa l'endpoint e la chiave
+mooch try --stop                 # fermalo
+```
+
+È un normale container rootless, eseguito come un piccolo **servizio utente systemd legato alla tua
+sessione grafica**: l'endpoint è `http://127.0.0.1:8090/v1` (compatibile con OpenAI) ed è **fermato
+automaticamente quando esci**, restituendo la GPU direttamente alla sessione LLM — che riprende da
+sola, senza riavvio. Tiene la GPU finché è in esecuzione, quindi non avviarlo accanto alla sessione
+LLM (che è comunque in pausa mentre hai effettuato l'accesso). La prima esecuzione scarica l'immagine
+Strata nel tuo spazio (~1,3 GB) e scarica il modello se non è ancora nella libreria.
+
+> **Un'ultima cosa, una volta sola.** `mooch try` raggiunge l'archivio condiviso tramite il gruppo
+> `mooch`, e quel gruppo deve essere presente nella tua *sessione systemd* — cosa che avviene solo
+> dopo un nuovo accesso completo. Quindi, una volta dopo l'installazione: esci e rientra (o riavvia).
+> Un semplice `newgrp` non basta per il servizio. Se il gruppo manca, `mooch try` lo dice
+> chiaramente invece di fallire in silenzio.
+
 ## Impostazioni (senza root, senza riavvio)
 
 Due manopole contano ogni giorno, e vivono entrambe in un semplice file che puoi modificare senza
@@ -211,7 +236,7 @@ mooch set idle 300           # spegni dopo 5 minuti di inattivita (default: 60)
 mooch set idle 0             # non spegnere mai automaticamente
 mooch set clients 192.168.1.20,127.0.0.1
 mooch status                 # è in funzione, e cosa può chiedere l'agente remoto
-mooch logs                   # seguire il log del controller
+mooch logs                   # seguire il log dell'LLM + del controller
 ```
 
 L'installer chiede questo tempo durante l'installazione; cambialo poi in qualsiasi momento con

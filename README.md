@@ -57,6 +57,7 @@ language model, it never leaves crumbs on the counter, and it pays you in saved 
 14:30  Your always-on mini-PC needs an answer.        -> it wakes the PC, which loads the model,
                                                          answers, then goes quiet again
 21:04  You come home and log in to play.              -> the AI stops dead; the GPU is yours
+22:40  You log out and head to bed.                   -> the AI quietly comes back, no reboot needed
 ```
 
 ## The bigger picture: shrink the baseline
@@ -196,6 +197,29 @@ mooch rm inkling-2-mini-SQ-15  # delete one (asks first)
 
 Run them on the gaming PC: it is the machine that holds the models. They download on first start, and switching takes effect without a reboot. Listing and deleting work with no `root` either.
 
+## Trying a model in your own session
+
+`mooch try` runs the *same* Strata in your own session, on the same model store and with the same
+settings — so you can benchmark a model, or tune one, while you are at the keyboard, and the LLM
+session will then serve exactly what you settled on:
+
+```bash
+mooch try inkling-2-mini/SQ-10   # start it in your session (GPU); prints the endpoint and the key
+mooch try --stop                 # stop it
+```
+
+It is an ordinary rootless container, run as a small **systemd user service bound to your graphical
+session**: the endpoint is `http://127.0.0.1:8090/v1` (OpenAI-compatible) and it is **stopped
+automatically when you log out**, handing the GPU straight back to the LLM session — which resumes
+on its own, no reboot. It holds the GPU while it runs, so do not run it beside the LLM session
+(which is paused while you are logged in anyway). The first run pulls the Strata image into your own
+storage (~1.3 GB) and downloads the model if it is not in the library yet.
+
+> **One-time finish.** `mooch try` reaches the shared store through the `mooch` group, and that
+> group has to be present in your *systemd session* — which only happens after a full re-login.
+> So, once after installing: log out and back in (or reboot). A plain `newgrp` is not enough for
+> the service. If the group is missing, `mooch try` says so plainly instead of failing quietly.
+
 ## Settings (no root, no restart)
 
 Two knobs matter day to day, and both live in a plain file you can change without `sudo` — the
@@ -207,7 +231,7 @@ mooch set idle 300           # power off after 5 minutes idle (default: 60)
 mooch set idle 0             # never power off automatically
 mooch set clients 192.168.1.20,127.0.0.1
 mooch status                 # is it up, and what the remote agent can ask for
-mooch logs                   # follow the controller log
+mooch logs                   # follow the LLM + controller log
 ```
 
 The installer asks for this delay during install; change it any time afterwards with
