@@ -105,21 +105,31 @@ TXT
 
 spin() {  # spin "message" -- command args...   (quiet on a terminal, shows on failure)
     local msg="$1"; shift
-    if [ "$DRY_RUN" = 1 ] || [ ! -t 1 ]; then run "$@"; return $?; fi
+    if [ "$DRY_RUN" = 1 ] || [ ! -t 1 ]; then
+        local r=0; run "$@" || r=$?; return "$r"
+    fi
     local out; out="$(mktemp)"
     "$@" >"$out" 2>&1 &
     local pid=$! i=0 frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+    # The elapsed seconds matter: a build that compiles for twenty minutes must
+    # not look like a hang.
     while kill -0 "$pid" 2>/dev/null; do
-        printf '\r    %s %s' "${frames:i%10:1}" "$msg"
+        printf '\r    %s %s  %ss' "${frames:i%10:1}" "$msg" "$((i/10))"
         i=$((i+1)); sleep 0.1
     done
-    wait "$pid"; local rc=$?
+    # 'wait' hands back the CHILD's status. It must not abort the script here:
+    # under 'set -e' a failed command would end the run on this very line and the
+    # diagnostics below - the whole point of spin() - would never print.
+    local rc=0
+    wait "$pid" || rc=$?
     printf '\r\033[K'
     if [ "$rc" -ne 0 ]; then
-        warn "$msg — failed (output below)"
-        sed 's/^/      /' "$out" | tail -25
+        warn "$msg — failed (exit $rc)"
+        sed 's/^/      /' "$out" | tail -30
+        warn "the full output is kept in: $out"
+    else
+        rm -f "$out"
     fi
-    rm -f "$out"
     return "$rc"
 }
 
@@ -482,7 +492,12 @@ build_images() {
         # (CUDA_ARCHITECTURES, the commit it is built from, a base image...).
         # Each becomes its OWN --build-arg, and {commit} is the commit we cloned.
         local commit a rec; local -a bargs=()
-        commit="$(git -C "$src" rev-parse HEAD 2>/dev/null || echo unknown)"
+        # Read the commit AS THE llm ACCOUNT: it owns the clone, and git refuses to
+        # work on a repository owned by somebody else ("dubious ownership"). The
+        # 2>/dev/null we used to have hid that, and STRATA_COMMIT=unknown then made
+        # the upstream Dockerfile fail minutes into the build with no reason shown.
+        commit="$(as_llm git -C "$src" rev-parse HEAD 2>/dev/null || true)"
+        [ -n "$commit" ] || die "cannot read the commit of the engine source in $src (the image records it, and 'unknown' is refused upstream)"
         for a in $(engine_get BUILD_ARGS); do
             a="${a//\{cuda_arch\}/$CUDA_ARCH}"; a="${a//\{commit\}/$commit}"
             bargs+=(--build-arg "$a")
