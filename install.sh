@@ -20,8 +20,11 @@ LLM_USER=llm
 LLM_HOME="/home/$LLM_USER"
 UNIT_DIR="$LLM_HOME/.config/containers/systemd"
 CFG_DIR="$LLM_HOME/.config/llm-headless"
-CTRL_DIR="$LLM_HOME/.llm-ctrl"
 DATA_DIR="$LLM_HOME/strata-data"
+# Shared control dir (group-writable) so the human user manages models with NO root.
+LLM_GROUP="llm-headless"
+SHARED_DIR="/var/lib/llm-headless"
+CALLER="${SUDO_USER:-}"
 POLKIT_RULE_NAME="50-llm-headless.rules"
 POLKIT_RULE="/etc/polkit-1/rules.d/$POLKIT_RULE_NAME"
 LEGACY_POLKIT_RULE="/etc/polkit-1/rules.d/49-llm-poweroff.rules"
@@ -227,7 +230,7 @@ ensure_account() {
 
 deploy_files() {
     log "Deploying configuration and Quadlets"
-    run install -d -o "$LLM_USER" -g "$LLM_USER" "$UNIT_DIR" "$CFG_DIR" "$CTRL_DIR" "$DATA_DIR"
+    run install -d -o "$LLM_USER" -g "$LLM_USER" "$UNIT_DIR" "$CFG_DIR" "$DATA_DIR"
     run install -m 0600 -o "$LLM_USER" -g "$LLM_USER" "$SELF/config/llm.env" "$CFG_DIR/llm.env"
     run install -m 0644 -o "$LLM_USER" -g "$LLM_USER" "$SELF"/quadlet/*.container "$UNIT_DIR"/
     # The build context must be readable by the 'llm' account (the human home may
@@ -284,6 +287,54 @@ start_services() {
     fi
 }
 
+# --- shared control dir: lets the human user manage models with NO root -------
+ensure_share() {
+    log "Shared control dir (models without root)"
+    getent group "$LLM_GROUP" >/dev/null 2>&1 || run groupadd -r "$LLM_GROUP"
+    if [ -n "$CALLER" ] && [ "$CALLER" != root ]; then
+        run usermod -aG "$LLM_GROUP" "$CALLER"
+    fi
+    run install -d -m 2770 -o "$LLM_USER" -g "$LLM_GROUP" "$SHARED_DIR"
+    if [ ! -e "$SHARED_DIR/models.conf" ]; then
+        run install -m 0664 -o "$LLM_USER" -g "$LLM_GROUP" "$SELF/config/models.conf" "$SHARED_DIR/models.conf"
+    fi
+    [ -e "$SHARED_DIR/known.list" ] || run touch "$SHARED_DIR/known.list"
+    run chgrp "$LLM_GROUP" "$SHARED_DIR/known.list" 2>/dev/null || true
+    run chmod 0664 "$SHARED_DIR/known.list" 2>/dev/null || true
+    # Drop the legacy flag dir from older versions.
+    [ -e "$LLM_HOME/.llm-ctrl" ] && run rm -rf "$LLM_HOME/.llm-ctrl" || true
+    ok "$SHARED_DIR (group ${LLM_GROUP}${CALLER:+, ${CALLER} added})"
+}
+
+# --- privileged helper + uninstaller (root-owned, used by pkexec) -------------
+install_admin() {
+    log "Privileged helper (pkexec) + uninstaller"
+    run install -d -m 0755 /usr/local/lib/llm-headless
+    run install -m 0755 "$SELF/admin/llm-headless-admin" /usr/local/bin/llm-headless-admin
+    run install -m 0755 "$SELF/uninstall.sh" /usr/local/lib/llm-headless/uninstall.sh
+    ok "/usr/local/bin/llm-headless-admin"
+}
+
+# --- per-user tools: CLI + GUI in ~/.local (no root, immutable-friendly) ------
+install_user_tools() {
+    if [ -z "$CALLER" ] || [ "$CALLER" = root ]; then
+        warn "no SUDO_USER detected: skipping the per-user CLI/GUI"
+        return 0
+    fi
+    local home; home="$(getent passwd "$CALLER" | cut -d: -f6)"
+    if [ -z "$home" ] || [ ! -d "$home" ]; then
+        warn "home of '$CALLER' not found: skipping the per-user CLI/GUI"
+        return 0
+    fi
+    log "Per-user tools for ${CALLER} (no root)"
+    run install -d -o "$CALLER" -g "$CALLER" "$home/.local/bin" "$home/.local/share/applications"
+    run install -m 0755 -o "$CALLER" -g "$CALLER" \
+        "$SELF/cli/llm-models" "$SELF/cli/llm-headless" "$SELF/gui/llm-headless-panel" "$home/.local/bin/"
+    run install -m 0644 -o "$CALLER" -g "$CALLER" \
+        "$SELF/gui/llm-headless.desktop" "$home/.local/share/applications/"
+    ok "llm-models, llm-headless, llm-headless-panel -> ${home}/.local/bin"
+}
+
 # --- read a few values from the shipped config (used for the prompt) ---------
 read_config() {
     PROXY_PORT="$(sed -n 's/^PROXY_PORT=//p'    "$SELF/config/llm.env" | head -1)"
@@ -318,7 +369,8 @@ Target machine ("the PC"):
   MAC address      : ${PC_MAC}    (for Wake-on-LAN)
   API entry        : ${api}
   Auth             : ${auth}
-  Model list       : GET ${api}/v1/models
+  Model list       : GET ${api}/models         (active + known + state)
+  Choose a model   : POST ${api}/models/select   {"family":"qwen","model":"IQ3_XXS"}
   OpenAI endpoints : ${api}/v1/...
 
 How it behaves (please respect this design):
@@ -344,7 +396,9 @@ What I want you to do:
      wait for /health, then poll /v1/models until 200 (or your timeout => give up).
   3. If you get "X-LLM-State: busy" (or a 503), stop and report that the PC is in
      human use; do NOT retry in a loop.
-  4. Do not implement any handshake or periodic state exchange with the PC.
+  4. Fetch GET /models and let me choose among the models it returns; apply my
+     choice with POST /models/select {"family":...,"model":...}.
+  5. Do not implement any handshake or periodic state exchange with the PC.
 --------------------------------------------------------------------------------
 
 EOF
@@ -369,10 +423,13 @@ main() {
     fi
 
     ensure_account
+    ensure_share
     deploy_files
     build_images
     install_polkit_rule
     start_services
+    install_admin
+    install_user_tools
 
     cat <<EOF
 
@@ -380,7 +437,9 @@ Installed. Useful commands:
   status : systemctl --user -M ${LLM_USER}@ status llm.service llm-controller.service
   logs   : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
   config : ${CFG_DIR}/llm.env
-Uninstall: sudo ${SELF}/uninstall.sh
+  models : llm-models pull <family>/<model>     (NO root)
+Uninstall (root): sudo ${SELF}/uninstall.sh
+Uninstall (GUI) : "LLM headless" in your applications menu -> Uninstall
 EOF
     print_remote_prompt
 }

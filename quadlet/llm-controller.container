@@ -16,7 +16,8 @@ Image=localhost/llm-controller:latest
 EnvironmentFile=/home/llm/.config/llm-headless/llm.env
 
 Network=host
-Volume=/home/llm/.llm-ctrl:/ctrl
+# Shared control dir (read-write): /ctrl/stop, /ctrl/models.conf, /ctrl/known.list
+Volume=/var/lib/llm-headless:/ctrl
 Volume=/run/dbus/system_bus_socket:/run/dbus/system_bus_socket
 # Nécessaire pour que « loginctl » accepte de parler au bus (il exige ce chemin).
 Volume=/run/systemd/system:/run/systemd/system:ro

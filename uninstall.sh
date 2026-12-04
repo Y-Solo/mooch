@@ -13,6 +13,10 @@ LLM_USER=llm
 LLM_HOME="/home/$LLM_USER"
 CALLER="${SUDO_USER:-root}"
 KEEP_DATA="${KEEP_DATA:-0}"
+LLM_GROUP="llm-headless"
+SHARED_DIR="/var/lib/llm-headless"
+ADMIN_BIN="/usr/local/bin/llm-headless-admin"
+ADMIN_LIB="/usr/local/lib/llm-headless"
 POLKIT_RULES=(
     /etc/polkit-1/rules.d/50-llm-headless.rules
     /etc/polkit-1/rules.d/49-llm-poweroff.rules   # legacy name from older versions
@@ -45,9 +49,22 @@ rm -rf "$LLM_HOME" 2>/dev/null || true
 
 echo "[uninstall] 4/4 cleaning up"
 for rule in "${POLKIT_RULES[@]}"; do rm -f "$rule"; done
+rm -f "$ADMIN_BIN"
+rm -rf "$ADMIN_LIB"
+rm -rf "$SHARED_DIR"
+if [ "$CALLER" != root ]; then
+    home="$(getent passwd "$CALLER" | cut -d: -f6)"
+    if [ -n "$home" ]; then
+        rm -f "$home/.local/bin/llm-models" "$home/.local/bin/llm-headless" \
+              "$home/.local/bin/llm-headless-panel" \
+              "$home/.local/share/applications/llm-headless.desktop"
+    fi
+fi
+gpasswd -d "$CALLER" "$LLM_GROUP" >/dev/null 2>&1 || true
+groupdel "$LLM_GROUP" >/dev/null 2>&1 || true
 systemctl daemon-reload 2>/dev/null || true
 systemctl reset-failed 2>/dev/null || true
 
 echo
 echo "[uninstall] DONE. Check (should be empty):  id $LLM_USER"
-echo "Nothing was installed in /etc by this project, except the polkit rule removed above."
+echo "Removed: the polkit rule, /usr/local/{bin,lib}/llm-headless*, $SHARED_DIR, and the per-user tools."

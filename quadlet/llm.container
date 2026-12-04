@@ -20,9 +20,9 @@ AddDevice=nvidia.com/gpu=all
 # Seule cette adresse peut le joindre — jamais le LAN.
 PublishPort=127.0.0.1:8080:8080
 
-# Modèle (writable) + drapeau de coupure posé par le contrôleur (lecture seule).
+# Model (writable) + shared control dir (read-only: /ctrl/stop, /ctrl/models.conf).
 Volume=/home/llm/strata-data:/data
-Volume=/home/llm/.llm-ctrl:/ctrl:ro
+Volume=/var/lib/llm-headless:/ctrl:ro
 
 # shm + memlock (nécessaires à Strata)
 PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1

@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Contrôleur « LLM headless » — le SEUL conteneur avec accès au bus système.
+"""LLM-headless controller — the ONLY container with access to the system bus.
 
-Trois rôles :
-  1. Entrée API (LAN) : allowlist IP + token optionnel ; horodate chaque
-     requête ; relaie vers le LLM (http://127.0.0.1:8080).
-  2. Surveillance des sessions : dès qu'un humain ouvre une session avec un
-     siège (seat), on pose le drapeau /ctrl/stop -> le conteneur LLM s'arrête
-     de lui-même (GPU rendu au desktop). Le drapeau n'est jamais relevé :
-     une fois le desktop pris, le LLM reste coupé jusqu'au prochain boot.
-  3. Idle : personne connecté ET aucune requête depuis IDLE_TIMEOUT secondes
-     -> extinction du PC (loginctl poweroff).
+Three roles:
+  1. API entry (LAN): IP allowlist + optional token; timestamps every request and
+     relays it to the LLM (http://127.0.0.1:8080). Also exposes GET /models and
+     POST /models/select (the model catalogue / switch endpoint).
+  2. Session watch: as soon as a human opens a session with a seat, it writes the
+     /ctrl/stop flag -> the LLM container stops itself (GPU handed back to the
+     desktop). The flag is never cleared: once the desktop is taken, the LLM stays
+     off until the next boot.
+  3. Idle: nobody logged in AND no request for IDLE_TIMEOUT seconds -> power off
+     the PC (logind D-Bus PowerOff, covered by our single polkit rule).
 
-Aucun socket podman, aucune API de conteneur : la coupure passe par un simple
-fichier, la plus petite surface possible.
+No podman socket, no container API: the cut goes through a plain file — the
+smallest possible surface.
 """
 import http.client
+import json
 import logging
 import os
 import subprocess
@@ -23,7 +25,7 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-# --- Config (fournie par llm.env via EnvironmentFile) -----------------------
+# --- Config (provided by llm.env via EnvironmentFile) ------------------------
 PROXY_PORT   = int(os.environ.get("PROXY_PORT", "8081"))
 LLM_HOST     = os.environ.get("LLM_HOST", "127.0.0.1")
 LLM_PORT     = int(os.environ.get("LLM_PORT", "8080"))
@@ -35,10 +37,13 @@ NON_HUMAN    = {u.strip() for u in
 ALLOWED      = {c.strip() for c in os.environ.get(
                 "ALLOWED_CLIENTS", "192.168.10.76,127.0.0.1,::1").split(",") if c.strip()}
 
-STOP_FLAG = "/ctrl/stop"
-POLL_SECS = 3
+CTRL_DIR    = "/ctrl"
+STOP_FLAG   = os.path.join(CTRL_DIR, "stop")
+MODELS_CONF = os.path.join(CTRL_DIR, "models.conf")
+KNOWN_LIST  = os.path.join(CTRL_DIR, "known.list")
+POLL_SECS   = 3
 
-# En-têtes qu'on ne recopie jamais (on renvoie nous-mêmes en chunked).
+# Headers we never copy back (we reply with chunked encoding ourselves).
 DROP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
         "te", "trailers", "transfer-encoding", "upgrade", "content-length"}
 
@@ -54,24 +59,78 @@ def touch():
 
 
 def llm_state():
-    """État du LLM pour l'en-tête X-LLM-State :
-       « busy » = un humain utilise le PC -> LLM coupé volontairement (définitif) ;
-       « free » = personne -> le LLM charge OU répond (voir /v1/models)."""
+    """State for the X-LLM-State header:
+       "busy" = a human is using the PC -> the LLM was cut on purpose (final);
+       "free" = nobody -> the LLM is loading OR answering (see /v1/models)."""
     return "busy" if os.path.exists(STOP_FLAG) else "free"
 
 
-# --- Rôle 2/3 : boucle de surveillance --------------------------------------
+# --- models.conf / known.list helpers ---------------------------------------
+def read_models_conf():
+    cfg = {}
+    try:
+        with open(MODELS_CONF, "r", encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                cfg[key.strip()] = val.strip()
+    except OSError:
+        pass
+    return cfg
+
+
+def read_known():
+    try:
+        with open(KNOWN_LIST, "r", encoding="utf-8") as fh:
+            return [ln.strip() for ln in fh if ln.strip()]
+    except OSError:
+        return []
+
+
+def _write_atomic(path, text):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.chmod(tmp, 0o664)   # group-writable (shared control dir)
+    os.replace(tmp, path)
+
+
+def write_models_conf(family, model):
+    """Set FAMILY/MODEL, keep the other keys. The LLM supervisor picks it up."""
+    cfg = read_models_conf()
+    cfg["FAMILY"] = family
+    cfg["MODEL"] = model
+    cfg.setdefault("CONTEXT", "256k")
+    cfg.setdefault("KV", "q4_0")
+    cfg.setdefault("VISION", "off")
+    lines = ["# Managed by llm-headless — change with: llm-models pull <family>/<model>", ""]
+    for key in ("FAMILY", "MODEL", "CONTEXT", "KV", "VISION"):
+        lines.append("%s=%s" % (key, cfg.get(key, "")))
+    _write_atomic(MODELS_CONF, "\n".join(lines) + "\n")
+    ref = "%s/%s" % (family, model)
+    known = read_known()
+    if ref not in known:
+        known.append(ref)
+        try:
+            _write_atomic(KNOWN_LIST, "\n".join(known) + "\n")
+        except OSError:
+            pass
+
+
+# --- Role 2/3: the watch loop ------------------------------------------------
 def human_session_present():
-    """Un humain est-il connecté (session AVEC siège, utilisateur non exclu) ?"""
+    """Is a human logged in (a session WITH a seat, user not excluded)?"""
     try:
         r = subprocess.run(
             ["loginctl", "list-sessions", "--no-legend", "--no-pager"],
             capture_output=True, text=True, timeout=10)
     except Exception as exc:  # noqa: BLE001
-        logging.warning("loginctl list-sessions a échoué : %s", exc)
+        logging.warning("loginctl list-sessions failed: %s", exc)
         return False
     if r.returncode != 0:
-        logging.warning("loginctl rc=%s : %s", r.returncode,
+        logging.warning("loginctl rc=%s: %s", r.returncode,
                         (r.stderr or r.stdout or "").strip())
         return False
     for line in r.stdout.splitlines():
@@ -80,31 +139,31 @@ def human_session_present():
         if len(cols) < 4:
             continue
         user, seat = cols[2], cols[3]
-        # « gdm » / « gdm-greeter » (GNOME récent) : ce n'est pas un humain.
+        # "gdm" / "gdm-greeter" (recent GNOME) is not a human.
         if seat not in ("-", "") and user not in NON_HUMAN and not user.startswith("gdm"):
-            logging.info("session humaine : user=%s seat=%s", user, seat)
+            logging.info("human session: user=%s seat=%s", user, seat)
             return True
     return False
 
 
 def poweroff():
-    # NB : « loginctl poweroff » n'existe plus (systemd >= 25x : verbe inconnu).
-    # On appelle l'action D-Bus de logind, couverte par notre règle polkit.
+    # NB: "loginctl poweroff" no longer exists (systemd >= 25x: unknown verb).
+    # We call the logind D-Bus action, covered by our polkit rule.
     cmds = [
         ["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1",
          "org.freedesktop.login1.Manager", "PowerOff", "b", "false"],
-        ["systemctl", "poweroff"],   # repli
+        ["systemctl", "poweroff"],   # fallback
     ]
     for cmd in cmds:
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
         except Exception as exc:  # noqa: BLE001
-            logging.warning("%s : exception %s", cmd[0], exc)
+            logging.warning("%s: exception %s", cmd[0], exc)
             continue
         if r.returncode == 0:
-            logging.info("extinction demandée via %s", " ".join(cmd))
+            logging.info("power-off requested via %s", " ".join(cmd))
             return True
-        logging.warning("%s a échoué (rc=%s) : %s", " ".join(cmd),
+        logging.warning("%s failed (rc=%s): %s", " ".join(cmd),
                         r.returncode, (r.stderr or "").strip())
     return False
 
@@ -115,39 +174,87 @@ def watch_loop():
             if human_session_present():
                 if not os.path.exists(STOP_FLAG):
                     open(STOP_FLAG, "w").close()
-                    logging.info("humain connecté -> drapeau %s posé : arrêt du LLM",
-                                 STOP_FLAG)
+                    logging.info("human logged in -> wrote %s: cutting the LLM", STOP_FLAG)
             else:
                 idle = time.time() - _last_request
                 if idle > IDLE_TIMEOUT:
-                    logging.info("personne connecté et idle depuis %.0fs -> extinction",
-                                 idle)
+                    logging.info("nobody logged in and idle for %.0fs -> power off", idle)
                     if poweroff():
-                        time.sleep(120)   # évite d'insister pendant l'extinction
+                        time.sleep(120)   # do not insist while shutting down
         except Exception as exc:  # noqa: BLE001
-            logging.warning("boucle de surveillance : %s", exc)
+            logging.warning("watch loop: %s", exc)
         time.sleep(POLL_SECS)
 
 
-# --- Rôle 1 : entrée API (proxy vers le LLM) --------------------------------
+# --- Role 1: the API entry (proxy to the LLM + model endpoints) --------------
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
         pass
 
-    def _forward(self):
+    def _check_client(self):
         ip = self.client_address[0]
         if ip not in ALLOWED:
-            logging.warning("refus IP %s", ip)
+            logging.warning("rejected IP %s", ip)
             self.send_error(403, "forbidden")
-            return
+            return False
         if CLIENT_KEY and self.headers.get("Authorization") != f"Bearer {CLIENT_KEY}":
             self.send_error(401, "unauthorized")
+            return False
+        return True
+
+    def _json(self, status, payload):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("X-LLM-State", llm_state())
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _models(self):
+        if not self._check_client():
+            return
+        cfg = read_models_conf()
+        self._json(200, {
+            "object": "list",
+            "active": {"family": cfg.get("FAMILY", ""), "model": cfg.get("MODEL", "")},
+            "known": read_known(),
+            "state": llm_state(),
+        })
+
+    def _select_model(self):
+        if not self._check_client():
+            return
+        length = int(self.headers.get("Content-Length") or 0)
+        raw = self.rfile.read(length) if length else b""
+        try:
+            data = json.loads(raw or b"{}")
+            family = str(data.get("family", "")).strip()
+            model = str(data.get("model", "")).strip()
+        except Exception:  # noqa: BLE001
+            self.send_error(400, "bad json")
+            return
+        if not family or not model or "/" in family or "/" in model:
+            self.send_error(400, "family and model are required (no slashes)")
+            return
+        try:
+            write_models_conf(family, model)
+        except OSError as exc:
+            logging.warning("cannot write models.conf: %s", exc)
+            self.send_error(500, "cannot write models.conf")
+            return
+        touch()
+        logging.info("model selected -> %s/%s (Strata will restart)", family, model)
+        self._json(200, {"ok": True, "family": family, "model": model})
+
+    def _forward(self):
+        if not self._check_client():
             return
 
-        # Toute requête légitime réarme le minuteur d'inactivité (même si le
-        # LLM est encore en train de charger et répond 503).
+        # Any legitimate request rearms the idle timer (even if the LLM is still
+        # loading and answers 503).
         touch()
 
         length = int(self.headers.get("Content-Length") or 0)
@@ -160,8 +267,8 @@ class Handler(BaseHTTPRequestHandler):
             conn.request(self.command, self.path, body=body, headers=headers)
             resp = conn.getresponse()
         except Exception as exc:  # noqa: BLE001
-            logging.warning("LLM injoignable : %s", exc)
-            body = b"LLM indisponible"
+            logging.warning("LLM unreachable: %s", exc)
+            body = b"LLM unavailable"
             self.send_response(503)
             self.send_header("X-LLM-State", llm_state())
             self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -193,28 +300,36 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def do_GET(self):
-        if self.path.startswith("/health"):
+        path = self.path.split("?", 1)[0]
+        if path.startswith("/health"):
             self.send_response(200)
             self.send_header("X-LLM-State", llm_state())
             self.send_header("Content-Length", "2")
             self.end_headers()
             self.wfile.write(b"ok")
             return
+        if path.rstrip("/") == "/models":
+            self._models()
+            return
         self._forward()
 
     def do_POST(self):
+        path = self.path.split("?", 1)[0]
+        if path.rstrip("/") == "/models/select":
+            self._select_model()
+            return
         self._forward()
 
 
 def main():
-    # Boot neuf : on repart drapeau levé.
+    # Fresh boot: start with the flag cleared.
     try:
         os.remove(STOP_FLAG)
-    except FileNotFoundError:
+    except OSError:
         pass
-    logging.info("démarrage : port=%d LLM=%s:%d idle=%ds allowlist=%s token=%s",
+    logging.info("starting: port=%d LLM=%s:%d idle=%ds allowlist=%s token=%s",
                  PROXY_PORT, LLM_HOST, LLM_PORT, IDLE_TIMEOUT,
-                 sorted(ALLOWED), "oui" if CLIENT_KEY else "non")
+                 sorted(ALLOWED), "yes" if CLIENT_KEY else "no")
     threading.Thread(target=watch_loop, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", PROXY_PORT), Handler).serve_forever()
 

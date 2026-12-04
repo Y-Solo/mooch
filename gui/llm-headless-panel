@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# llm-headless panel — a small zenity GUI: Status / Models / Restart / Uninstall.
+# Runs as your user; the only privileged action (uninstall/restart) goes through
+# pkexec + the root helper, so you just get a normal password prompt.
+set -uo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+
+show_status() {
+    local f; f="$(mktemp)"
+    { llm-headless status 2>&1 || true; echo; llm-models ls 2>&1 || true; } > "$f"
+    zenity --text-info --title="LLM headless — status" --width=660 --height=440 --filename="$f" 2>/dev/null || true
+    rm -f "$f"
+}
+
+while :; do
+    choice="$(zenity --list --title="LLM headless" \
+        --text="On-demand local LLM on this PC." \
+        --column="Action" --column="Description" --hide-header \
+        --height=300 --width=580 \
+        "Status"    "Service state and models" \
+        "Models"    "Choose / download a model" \
+        "Restart"   "Restart the LLM and controller" \
+        "Uninstall" "Remove LLM headless from this PC" 2>/dev/null)" || break
+    [ -n "$choice" ] || break
+
+    case "$choice" in
+        Status)
+            show_status
+            ;;
+        Models)
+            ref="$(zenity --entry --title="Model" \
+                --text="Enter family/model (e.g. qwen/IQ3_XXS):" 2>/dev/null)" || true
+            if [ -n "$ref" ]; then
+                f="$(mktemp)"
+                llm-models pull "$ref" > "$f" 2>&1 || true
+                zenity --text-info --title="Model" --width=580 --height=240 --filename="$f" 2>/dev/null || true
+                rm -f "$f"
+            fi
+            ;;
+        Restart)
+            pkexec /usr/local/bin/llm-headless-admin restart \
+                && zenity --info --text="Restarted." 2>/dev/null || true
+            ;;
+        Uninstall)
+            if zenity --question --title="Uninstall" \
+                --text="Remove LLM headless, the 'llm' account and the downloaded models?" 2>/dev/null; then
+                pkexec /usr/local/bin/llm-headless-admin uninstall \
+                    && zenity --info --text="Uninstalled." 2>/dev/null || true
+            fi
+            ;;
+    esac
+done

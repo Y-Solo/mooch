@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=LLM headless
+GenericName=On-demand local LLM
+Comment=Status, models and uninstall for the on-demand local LLM
+Exec=llm-headless-panel
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Settings;
+Keywords=llm;strata;local;ai;model;
