@@ -417,16 +417,18 @@ cmd_try() {
     mkdir -p "$(dirname "$TRY_ENV")"
 
     # --- the environment the container gets -----------------------------------
-    # DEFAULT_ENV is a LIST of K=V: one per line, or the file would set a single
-    # variable to the whole string.
+    # Each descriptor key (MODEL_ENV, TUNING_ENV, DEFAULT_ENV, ENV_STORE) is a
+    # LIST of KEY=VALUE pairs: every pair must land on its OWN line, or the
+    # container gets one variable whose value is all the others. (strata then
+    # reads "--context '256k KV=q4_0 VISION=off'" and refuses to start.)
     {
         echo "# Written by 'mooch try' - engine: $engine, model: $ref"
-        printf '%s\n' "$(render "$(engine_get "$engine" MODEL_ENV)")" \
-                      "$(render "$(engine_get "$engine" TUNING_ENV)")" \
-                      "$(render "$(engine_get "$engine" DEFAULT_ENV)" | tr -s ' ' '\n')" \
-                      "$(render "$(engine_get "$engine" ENV_STORE)")"
+        local k; for k in MODEL_ENV TUNING_ENV DEFAULT_ENV ENV_STORE; do
+            render "$(engine_get "$engine" "$k")" | tr -s ' ' '\n'
+            echo            # tr leaves no trailing newline: without this, two keys would glue
+        done
         echo "API_KEY=$TRY_KEY"
-        # User overrides come last, so they win.
+        # User overrides come last, so they win - and keep any space they hold.
         local kv; for kv in ${extra[@]+"${extra[@]}"}; do
             case "$kv" in *=*) echo "$kv" ;; *) die "--env expects KEY=VALUE, got: $kv" ;; esac
         done
