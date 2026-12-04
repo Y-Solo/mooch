@@ -16,10 +16,12 @@ Three roles:
 No podman socket, no container API: the cut goes through a plain file — the
 smallest possible surface.
 """
+import hmac
 import http.client
 import json
 import logging
 import os
+import re
 import subprocess
 import threading
 import time
@@ -43,6 +45,12 @@ MODELS_CONF = os.path.join(CTRL_DIR, "models.conf")
 KNOWN_LIST  = os.path.join(CTRL_DIR, "known.list")
 SETTINGS_CONF = os.path.join(CTRL_DIR, "settings.conf")
 POLL_SECS   = 3
+
+# Never buffer more than this from a client: an oversized body would otherwise
+# exhaust our memory. Chat payloads are a few hundred KB at most.
+MAX_BODY = 32 * 1024 * 1024
+# Model names land in models.conf, which a shell reads: restrict the charset.
+NAME_RE  = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$")
 
 # Headers we never copy back (we reply with chunked encoding ourselves).
 DROP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -68,6 +76,7 @@ def llm_state():
 
 # --- runtime settings (group-writable, changed with no root; picked up live) --
 _settings_cache = {"mtime": None, "data": {}}
+_settings_lock = threading.Lock()
 
 
 def read_settings():
@@ -76,20 +85,21 @@ def read_settings():
         st = os.stat(SETTINGS_CONF)
     except OSError:
         return {}
-    if _settings_cache["mtime"] != st.st_mtime_ns:
-        data = {}
-        try:
-            with open(SETTINGS_CONF, "r", encoding="utf-8") as fh:
-                for line in fh:
-                    line = line.strip()
-                    if not line or line.startswith("#") or "=" not in line:
-                        continue
-                    key, val = line.split("=", 1)
-                    data[key.strip()] = val.strip()
-        except OSError:
-            return _settings_cache["data"]
-        _settings_cache.update(mtime=st.st_mtime_ns, data=data)
-    return _settings_cache["data"]
+    with _settings_lock:
+        if _settings_cache["mtime"] != st.st_mtime_ns:
+            data = {}
+            try:
+                with open(SETTINGS_CONF, "r", encoding="utf-8") as fh:
+                    for line in fh:
+                        line = line.strip()
+                        if not line or line.startswith("#") or "=" not in line:
+                            continue
+                        key, val = line.split("=", 1)
+                        data[key.strip()] = val.strip()
+            except OSError:
+                return dict(_settings_cache["data"])
+            _settings_cache.update(mtime=st.st_mtime_ns, data=data)
+        return dict(_settings_cache["data"])
 
 
 def setting(key, default):
@@ -236,6 +246,9 @@ def watch_loop():
 # --- Role 1: the API entry (proxy to the LLM + model endpoints) --------------
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # Bound a stalled socket: BaseHTTPRequestHandler turns this into a clean
+    # connection close instead of a thread held open indefinitely.
+    timeout = 300
 
     def log_message(self, *args):
         pass
@@ -246,10 +259,34 @@ class Handler(BaseHTTPRequestHandler):
             logging.warning("rejected IP %s", ip)
             self.send_error(403, "forbidden")
             return False
-        if CLIENT_KEY and self.headers.get("Authorization") != f"Bearer {CLIENT_KEY}":
-            self.send_error(401, "unauthorized")
-            return False
+        if CLIENT_KEY:
+            # Compare as BYTES: header values arrive latin-1 decoded, and
+            # compare_digest() raises TypeError on non-ASCII str — otherwise one
+            # crafted header would crash the request handler.
+            given = (self.headers.get("Authorization") or "").encode("latin-1", "ignore")
+            if not hmac.compare_digest(given, b"Bearer " + CLIENT_KEY.encode()):
+                self.send_error(401, "unauthorized")
+                return False
         return True
+
+    def _body(self):
+        """Read the request body, refusing malformed or oversized ones.
+
+        Returns the bytes, b"" when there is no body, or None when the request
+        was already rejected (the error response has been sent)."""
+        raw_len = self.headers.get("Content-Length")
+        if raw_len is None:
+            return b""
+        try:
+            length = int(raw_len)
+        except ValueError:
+            self.send_error(400, "bad Content-Length")
+            return None
+        if length < 0 or length > MAX_BODY:
+            logging.warning("refused a %s-byte body from %s", raw_len, self.client_address[0])
+            self.send_error(413, "request body too large")
+            return None
+        return self.rfile.read(length) if length else b""
 
     def _json(self, status, payload):
         body = json.dumps(payload).encode()
@@ -284,8 +321,9 @@ class Handler(BaseHTTPRequestHandler):
     def _select_model(self):
         if not self._check_client():
             return
-        length = int(self.headers.get("Content-Length") or 0)
-        raw = self.rfile.read(length) if length else b""
+        raw = self._body()
+        if raw is None:
+            return
         try:
             data = json.loads(raw or b"{}")
             family = str(data.get("family", "")).strip()
@@ -293,8 +331,9 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:  # noqa: BLE001
             self.send_error(400, "bad json")
             return
-        if not family or not model or "/" in family or "/" in model:
-            self.send_error(400, "family and model are required (no slashes)")
+        if not NAME_RE.match(family) or not NAME_RE.match(model):
+            self.send_error(400, "family and model must start with a letter or digit, "
+                                 "use only A-Za-z0-9._+- and be at most 64 chars")
             return
         try:
             write_models_conf(family, model)
@@ -310,12 +349,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check_client():
             return
 
-        # Any legitimate request rearms the idle timer (even if the LLM is still
+        body = self._body()
+        if body is None:
+            return            # rejected (413/400): do NOT rearm the idle timer
+        body = body or None   # no body at all -> let the upstream decide
+
+        # Any accepted request rearms the idle timer (even if the LLM is still
         # loading and answers 503).
         touch()
-
-        length = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(length) if length else None
         headers = {k: v for k, v in self.headers.items() if k.lower() not in DROP}
         if UPSTREAM_KEY:
             headers["Authorization"] = f"Bearer {UPSTREAM_KEY}"
@@ -359,6 +400,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path.startswith("/health"):
+            # Liveness probe: no token required (so a liveness ping can never be
+            # mistaken for "use"), but the IP allowlist still applies.
+            if self.client_address[0] not in allowed_clients():
+                logging.warning("rejected IP %s (/health)", self.client_address[0])
+                self.send_error(403, "forbidden")
+                return
             self.send_response(200)
             self.send_header("X-LLM-State", llm_state())
             self.send_header("Content-Length", "2")

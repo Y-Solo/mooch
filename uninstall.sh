@@ -17,6 +17,7 @@ LLM_GROUP="mooch"
 SHARED_DIR="/var/lib/mooch"
 ADMIN_BIN="/usr/local/bin/mooch-admin"
 ADMIN_LIB="/usr/local/lib/mooch"
+WOL_LINK="/etc/systemd/network/50-wol.link"
 POLKIT_RULES=(
     /etc/polkit-1/rules.d/50-mooch.rules
     /etc/polkit-1/rules.d/50-llm-headless.rules   # legacy name from older versions
@@ -53,6 +54,11 @@ for rule in "${POLKIT_RULES[@]}"; do rm -f "$rule"; done
 rm -f "$ADMIN_BIN"
 rm -rf "$ADMIN_LIB"
 rm -rf "$SHARED_DIR"
+# Wake-on-LAN link file — only if it is the one we wrote.
+if [ -f "$WOL_LINK" ] && grep -q 'WakeOnLan=magic' "$WOL_LINK" 2>/dev/null; then
+    rm -f "$WOL_LINK"
+    echo "[uninstall] removed $WOL_LINK"
+fi
 if [ "$CALLER" != root ]; then
     home="$(getent passwd "$CALLER" | cut -d: -f6)"
     if [ -n "$home" ]; then
@@ -67,4 +73,5 @@ systemctl reset-failed 2>/dev/null || true
 
 echo
 echo "[uninstall] DONE. Check (should be empty):  id $LLM_USER"
-echo "Removed: the polkit rule, /usr/local/{bin,lib}/mooch*, $SHARED_DIR, and the per-user tools."
+echo "Removed: the polkit rule, the Wake-on-LAN link, /usr/local/{bin,lib}/mooch*, $SHARED_DIR,"
+echo "         and the per-user tools."

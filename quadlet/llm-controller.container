@@ -1,14 +1,14 @@
-# Quadlet — le CONTRÔLEUR (entrée API + surveillance login + extinction).
-# Génère l'unité « llm-controller.service » (compte llm).
+# Quadlet — the CONTROLLER (API entry + session watch + power-off).
+# Generates the unit "llm-controller.service" (account: llm).
 #
-# C'est le SEUL conteneur qui voit le bus système (d-Bus) : il en a besoin pour
-# lire les sessions (loginctl) et pour éteindre le PC (loginctl poweroff).
-# Le LLM, lui, n'y a pas accès -> isolation maximale.
+# This is the ONLY container that sees the system bus (d-Bus): it needs it to
+# read sessions (loginctl) and to power the machine off. The LLM container has
+# no bus access -> maximum isolation.
 #
-# Réseau « host » volontaire : l'entrée API voit ainsi l'IP réelle du client
-# (indispensable pour l'allowlist). Il n'écoute que sur PROXY_PORT.
+# "host" networking is deliberate: the API entry then sees the client's REAL IP,
+# which the allowlist requires. It only listens on PROXY_PORT.
 [Unit]
-Description=Contrôleur MOOCH (entrée API + login -> coupure + poweroff)
+Description=MOOCH controller (API entry + login -> cut + power-off)
 
 [Container]
 ContainerName=llm-controller
@@ -16,16 +16,20 @@ Image=localhost/llm-controller:latest
 EnvironmentFile=/home/llm/.config/mooch/mooch.env
 
 Network=host
-# Shared control dir (read-write): /ctrl/stop, /ctrl/models.conf, /ctrl/known.list
+# Shared control dir (read-write): /ctrl/stop, models.conf, known.list, settings.conf
 Volume=/var/lib/mooch:/ctrl
 Volume=/run/dbus/system_bus_socket:/run/dbus/system_bus_socket
-# Nécessaire pour que « loginctl » accepte de parler au bus (il exige ce chemin).
+# Required for "loginctl" to accept talking to the bus (it insists on this path).
 Volume=/run/systemd/system:/run/systemd/system:ro
 
-# --- Durcissement ---
+# --- Hardening ---
+# See llm.container for why SELinux separation is off here as well.
 SecurityLabelDisable=true
 DropCapability=ALL
 NoNewPrivileges=true
+# The controller writes nothing outside /ctrl and /tmp.
+ReadOnly=true
+Tmpfs=/tmp
 
 [Service]
 Restart=always

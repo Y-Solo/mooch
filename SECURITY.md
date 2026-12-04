@@ -4,34 +4,53 @@ Plain-language summary first, then the details.
 
 ## In one paragraph
 
-This tool runs a **local** LLM on your own machine and serves it to the computers you choose on
-your LAN. Nothing is exposed to the internet. Only an **IP allowlist** (and an optional token)
-can reach it. The model runs in an **isolated container** with no access to your home or to the
-system bus. Installing needs `root` once; day-to-day use (choosing/downloading models) needs
-**no** privileges at all. Uninstalling removes everything it created.
+MOOCH runs a **local** LLM on your own machine and serves it to the computers you choose on your
+LAN. Nothing is exposed to the internet. Only an **IP allowlist** (plus an optional token) can
+reach it. The model runs in an **isolated container** with no access to your home or to the system
+bus. Installing needs `root` once; day-to-day use (choosing and downloading models) needs **no**
+privileges at all. Uninstalling removes everything it created.
 
 ## What it listens on
 
-- The only network listener is the API entry on **port 8081**, bound to the LAN, and reachable
-  **only** from the IPs in `ALLOWED_CLIENTS` (plus `127.0.0.1`).
+- The only network listener is the API entry on **port 8081**, on the LAN.
+- **Everything** it serves is gated by the IP allowlist (`ALLOWED_CLIENTS`): an address that is not
+  listed gets `403`, including on `GET /health`.
+- The optional `CLIENT_API_KEY` adds a Bearer-token check on top, for the API and model endpoints
+  (`/v1/*`, `/models`, `/config`). `GET /health` deliberately needs **no** token, so a liveness
+  probe can never be mistaken for real use.
 - The LLM itself listens on **`127.0.0.1:8080`** only — never on the LAN.
-- An optional `CLIENT_API_KEY` adds a Bearer-token check on top of the allowlist.
-- The allowlist uses the **real** TCP client IP; spoofable headers (`X-Forwarded-For`) are
-  ignored.
+- The allowlist uses the **real** TCP client IP; spoofable headers (`X-Forwarded-For`) are ignored.
+
+## Requests are bounded
+
+- A request body larger than **32 MiB** is refused with `413` *before* it is read, and a malformed
+  `Content-Length` with `400` — a client cannot make the controller exhaust its memory.
+- Model names are validated against `[A-Za-z0-9._+-]` before being written to `models.conf` (which
+  a shell later reads), so a crafted name cannot smuggle anything into that file.
+- The optional token is compared in **constant time** (`hmac.compare_digest`).
 
 ## Isolation
 
 - The `llm` container: **no system bus, no home mounted, `cap-drop ALL`, `no-new-privileges`,
-  read-only root filesystem**. Its only writable volume is the model volume.
-- The `llm-controller` container is the only one with the system bus (needed for `logind`).
-- The LLM is cut when a human logs in by writing a **plain file** — there is no podman socket
-  and no container API.
+  read-only root filesystem**, with writable `tmpfs` for `/tmp` and `/run`. Its only writable
+  volume is the model volume.
+- The `llm-controller` container is the only one that sees the system bus (needed for `logind`).
+  It is **also read-only**, with all capabilities dropped.
+- The LLM is cut when a human logs in by writing a **plain file** — there is no podman socket and
+  no container API.
+- **SELinux separation is disabled** for both containers. That is deliberate, and it is the one
+  trade-off in the design: `/var/lib/mooch` is written by your user *and* read by the containers,
+  and relabeling it for containers (`:z`) would make your own writes invisible inside them. What
+  compensates is **rootless podman**: the container's "root" is the unprivileged `llm` account,
+  which owns nothing of yours — so a container escape lands on a UID that cannot read your home.
+  (Want SELinux confinement as well? The upgrade path is a dedicated SELinux type for the shared
+  directory — `udica` can generate one — at the cost of real complexity.)
 
 ## Privileges
 
-- **Install**: `root` once — create the `llm` account and the `mooch` group, enable
-  linger, copy two Quadlet files, create one shared directory, install one polkit rule and one
-  helper. Nothing in `/usr` except the helper; nothing in `/etc` except the polkit rule.
+- **Install**: `root` once — create the `llm` account and the `mooch` group, enable linger, copy
+  two Quadlet files, create one shared directory, install one polkit rule, one Wake-on-LAN link
+  and one helper. Nothing in `/usr` except the helper; nothing in `/etc` except those two files.
 - **Daily use**: none. `mooch` writes a group-writable file; the LLM restarts itself.
 - **Uninstall / restart**: from a terminal — `mooch uninstall` / `mooch restart` (they call
   `sudo mooch-admin ...`), or plainly `sudo ./uninstall.sh`. No custom passwordless rule.
@@ -48,8 +67,21 @@ system bus. Installing needs `root` once; day-to-day use (choosing/downloading m
     --signature mooch.tar.gz.sig mooch-<ver>.tar.gz
   ```
 
-- Container images are **pinned by tag** (never `:latest`), so an OS update never silently
-  changes what runs.
+- Container images are **pinned**: the Strata tag to an exact version, the Fedora base to a release
+  tag (`fedora:43`) — never `:latest`. A release tag still receives Fedora's own security rebuilds;
+  pin an `@sha256:` digest instead if you want the base frozen byte-for-byte.
+- The release workflow pins every GitHub Action to a **full commit SHA**, and checks the repository
+  out with `persist-credentials: false`.
+
+## Deliberately not included
+
+Kept simple on purpose — these were considered and left out:
+
+- **No TLS.** The traffic never leaves your LAN, and the LLM only listens on loopback. If you do
+  not trust your LAN, put the API behind a reverse proxy that terminates TLS.
+- **No rate limiting.** Only allowlisted addresses can reach the port at all; a rate limiter would
+  add moving parts for a threat the allowlist already covers.
+- **No user accounts / OAuth.** There is exactly one client: your always-on machine.
 
 ## Reporting a vulnerability
 

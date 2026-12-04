@@ -89,9 +89,9 @@ Plus the safe "download, read, run" alternative in the README.
 State it verbatim in the README: "tested only on X; other distros should work but are unvalidated."
 
 **Robustness rules:**
-1. **Nothing in `/usr`** (immutable-friendly); **nothing in `/etc` except one polkit rule** →
-   survives `rpm-ostree` / `apt` / `pacman` upgrades.
-2. **Container images pinned by tag** (never `:latest`) → an OS update never changes the LLM.
+1. **Nothing in `/usr`** (immutable-friendly); **nothing in `/etc` except one polkit rule and one
+   Wake-on-LAN link** → survives `rpm-ostree` / `apt` / `pacman` upgrades.
+2. **Container images pinned** (never `:latest`) → an OS update never changes the LLM.
 3. **Only hard prerequisite: podman ≥ 4.4** (Quadlet). Everything else is detected/explained.
 4. **Idempotent installer** → re-run after each update to re-verify.
 5. **Rootless + user services** (linger) → no system package to layer.
@@ -167,7 +167,7 @@ Facts that decide it:
   rule** for uninstall.
 
 **Decision:** ship **exactly one** declarative file — a single polkit rule letting the service
-account power off. Backend is **pluggable** (`--poweroff-backend=polkit|sudoers|auto`).
+account power off. Backend is **pluggable** (`--poweroff-backend=auto|polkit|none`).
 
 ---
 

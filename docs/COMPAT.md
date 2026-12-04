@@ -36,6 +36,6 @@ Immutable systems: if `podman` is present, nothing else needs layering — the C
 ## Update-robustness
 
 - Nothing is written to `/usr` except the helper in `/usr/local`; nothing to `/etc` except the
-  single polkit rule → survives `rpm-ostree`, `bootc`, `apt`, `pacman` upgrades.
-- Container images are pinned by tag.
+  polkit rule and the Wake-on-LAN link → survives `rpm-ostree`, `bootc`, `apt`, `pacman` upgrades.
+- Container images are pinned (never `:latest`).
 - The installer is **idempotent**: re-run it after any major upgrade to re-verify.

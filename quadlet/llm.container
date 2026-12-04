@@ -1,11 +1,11 @@
-# Quadlet — le LLM Strata (conteneur ISOLÉ).
-# Génère l'unité systemd utilisateur « llm.service » (compte llm).
+# Quadlet — the LLM (Strata) container. ISOLATED.
+# Generates the user unit "llm.service" (account: llm).
 #
-# Isolation : pas de home monté, PAS d'accès au bus système, cap-drop ALL,
-# no-new-privileges, racine en lecture seule. Le seul volume writable est celui
-# du modèle (/data). Il ne peut atteindre l'extérieur que via 127.0.0.1:8080.
+# Isolation: no home mounted, NO access to the system bus, cap-drop ALL,
+# no-new-privileges, read-only root filesystem. Its only writable volume is the
+# model one (/data). It can only be reached on 127.0.0.1:8080 — never the LAN.
 [Unit]
-Description=MOOCH — Strata (inkling-2-mini SQ-10), conteneur isolé
+Description=MOOCH — Strata LLM (isolated container)
 After=network-online.target llm-controller.service
 Wants=network-online.target llm-controller.service
 
@@ -14,20 +14,25 @@ ContainerName=llm
 Image=localhost/llm-strata:latest
 EnvironmentFile=/home/llm/.config/mooch/mooch.env
 
-# GPU NVIDIA via CDI
+# NVIDIA GPU via CDI
 AddDevice=nvidia.com/gpu=all
 
-# Seule cette adresse peut le joindre — jamais le LAN.
+# Only this address can reach it — never the LAN.
 PublishPort=127.0.0.1:8080:8080
 
-# Model (writable) + shared control dir (read-only: /ctrl/stop, /ctrl/models.conf).
+# Model volume (writable) + shared control dir (read-only: /ctrl/stop, models.conf).
 Volume=/home/llm/strata-data:/data
 Volume=/var/lib/mooch:/ctrl:ro
 
-# shm + memlock (nécessaires à Strata)
+# shm + memlock (required by Strata)
 PodmanArgs=--shm-size 2g --ulimit memlock=-1:-1
 
-# --- Durcissement ---
+# --- Hardening ---
+# SELinux separation is off for the two MOOCH containers because /var/lib/mooch
+# is written by the host user as well: relabeling it for containers (:z) would
+# make the host's own writes unreadable inside the container. What still
+# protects you is rootless podman — container "root" is the unprivileged "llm"
+# account, which owns nothing of yours.
 SecurityLabelDisable=true
 DropCapability=ALL
 NoNewPrivileges=true

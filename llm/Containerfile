@@ -1,6 +1,8 @@
 # LLM image = a Strata image + a small supervisor (shell) as PID 1.
-# The image flavor (cuda13/cuda12/rocm-*/sycl) is chosen by install.sh from the
-# detected GPU, and passed as --build-arg STRATA_IMAGE=<tag>.
+#
+# The Strata tag is pinned to an exact version (never :latest) and chosen by
+# install.sh from the detected GPU. Build with:
+#   podman build --build-arg STRATA_IMAGE=<tag> -t localhost/llm-strata:latest .
 ARG STRATA_IMAGE=ghcr.io/niko1221/strata:0.2.20-cuda13
 FROM ${STRATA_IMAGE}
 

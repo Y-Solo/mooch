@@ -75,8 +75,8 @@ intro() {
    4. Leave you a tiny helper so you can pick models later, with no root
    5. Print a ready-to-paste prompt for the Hermes Agent on your mini-PC
 
-  It writes nothing to /usr except one helper, and nothing to /etc except a
-  single polkit rule. Uninstall puts everything back the way it was.
+  It writes nothing to /usr except one helper, and to /etc only two small files:
+  one polkit rule and one Wake-on-LAN link. Uninstall puts everything back.
 
   Along the way it will ask you one question: after how long of inactivity
   the PC should power itself off.
@@ -253,6 +253,11 @@ MACAddressPolicy=persistent
 WakeOnLan=magic
 EOF
         run udevadm control --reload || true
+        # Also apply it right now: the .link file only takes effect on the next
+        # device probe (i.e. usually at reboot).
+        if have ethtool; then
+            run ethtool -s "$IFACE" wol g || warn "could not enable WoL now; it will apply on reboot"
+        fi
     else
         printf '    [dry-run] write %s (WakeOnLan=magic for %s)\n' "$link" "$iface_mac"
     fi
@@ -500,8 +505,8 @@ read_config() {
 # --- the final, copy/paste prompt for the remote Hermes ----------------------
 print_remote_prompt() {
     local api="http://${PC_IP}:${PROXY_PORT}"
-    local auth="(none — access limited by IP allowlist)"
-    [ -n "${CLIENT_API_KEY:-}" ] && auth="Authorization: Bearer <the CLIENT_API_KEY from mooch.env>"
+    local auth="(none - access limited by the IP allowlist)"
+    [ -n "${CLIENT_API_KEY:-}" ] && auth="Authorization: Bearer <the CLIENT_API_KEY value from mooch.env>"
 
     cat <<EOF
 

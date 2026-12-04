@@ -1,9 +1,19 @@
-# Image du contrôleur : Fedora minimal + python3 + loginctl (logind).
-# Fedora car l'hôte est Fedora (Bluefin) : « loginctl » est fourni par systemd.
-FROM registry.fedoraproject.org/fedora:latest
+# Controller image: a minimal Fedora + python3 + loginctl (from systemd).
+#
+# The base is pinned to a Fedora RELEASE tag (never :latest), so a future
+# upstream push cannot change what gets built without you noticing. A release
+# tag is still rebuilt by Fedora with security updates — that is intended here;
+# pin an @sha256: digest instead if you want a byte-for-byte frozen base.
+FROM registry.fedoraproject.org/fedora:43
 
-RUN dnf install -y python3 systemd && dnf clean all && rm -rf /var/cache/dnf
+# install_weak_deps=False keeps the image — and its attack surface — small.
+# systemd is installed only for the `loginctl` binary the controller calls.
+RUN dnf install -y --setopt=install_weak_deps=False python3 systemd \
+ && dnf clean all && rm -rf /var/cache/dnf
 
 COPY controller.py /opt/llm/controller.py
 
+# It runs as root *inside* the container on purpose: rootless podman maps that
+# to the unprivileged "llm" account on the host, which owns the shared control
+# directory. Running it as another user would break access to /ctrl.
 ENTRYPOINT ["python3", "-u", "/opt/llm/controller.py"]

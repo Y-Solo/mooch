@@ -37,6 +37,28 @@ EOF
 
 read_key() { [ -r "$CONF" ] && sed -n "s/^$1=//p" "$CONF" | head -1 || true; }
 
+validate_clients() {  # $1 = comma-separated list of IP addresses (IPv4 or IPv6)
+    local tok o='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+    local -a toks
+    IFS=',' read -ra toks <<< "$1"
+    for tok in "${toks[@]}"; do
+        # IPv4: exactly four octets, each 0-255.
+        if grep -qE "^(${o}\.){3}${o}$" <<< "$tok"; then
+            continue
+        fi
+        # IPv6: hex digits and colons only, at least two colons, no ":::",
+        # at most one "::", and no group longer than four hex digits.
+        if grep -qE '^[0-9A-Fa-f:.]+$' <<< "$tok" &&
+           [ "$(tr -cd ':' <<< "$tok" | wc -c)" -ge 2 ] &&
+           [[ "$tok" != *':::'* ]] &&
+           [ "$(grep -oF '::' <<< "$tok" | wc -l)" -le 1 ] &&
+           ! grep -qE '[0-9A-Fa-f]{5,}' <<< "$tok"; then
+            continue
+        fi
+        die "not an IP address: '$tok'"
+    done
+}
+
 write_conf() {  # $1=family $2=model
     local fam="$1" mod="$2" ctx kv vis
     ctx="$(read_key CONTEXT)"; kv="$(read_key KV)"; vis="$(read_key VISION)"
@@ -75,6 +97,8 @@ cmd_pull() {
     local ref="${1:-}"; [ -n "$ref" ] || die "usage: mooch pull <family>/<model>"
     case "$ref" in */*) ;; *) die "expected <family>/<model>, e.g. qwen/IQ3_XXS" ;; esac
     local fam="${ref%%/*}" mod="${ref#*/}"
+    case "$fam" in ""|*[!A-Za-z0-9._+-]*) die "family may only contain A-Za-z0-9._+-" ;; esac
+    case "$mod" in ""|*[!A-Za-z0-9._+-]*) die "model may only contain A-Za-z0-9._+-" ;; esac
     [ -d "$CTRL_DIR" ] || die "$CTRL_DIR not found (is MOOCH installed?)"
     [ -w "$CTRL_DIR" ] || die "$CTRL_DIR is not writable - add yourself to the 'mooch' group, then re-login"
     write_conf "$fam" "$mod"; add_known "$ref"
@@ -116,6 +140,7 @@ case "${1:-help}" in
                 ;;
             clients)
                 [ -n "${2:-}" ] || die "usage: mooch set clients <ip,ip,...>"
+                validate_clients "$2"
                 set_setting ALLOWED_CLIENTS "$2"
                 echo "allowed clients -> $2 (applies within a few seconds)"
                 ;;
