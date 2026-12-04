@@ -192,14 +192,14 @@ erklärt.
 Nimm, was deine Hardware und deine Neugier tragen:
 
 ```bash
-mooch pull qwen/IQ3_XXS          # herunterladen und umschalten
+mooch pull qwen/IQ3_XXS        # herunterladen und umschalten
 mooch pull inkling-2-mini/SQ-15
-mooch current                    # was geladen ist
-mooch ls                         # die Modelle, die du angefragt hast
+mooch current                  # was geladen ist
+mooch ls                       # was auf der Platte liegt, mit Größen
+mooch rm inkling-2-mini-SQ-15  # löschen (fragt nach)
 ```
 
-Lauf sie auf dem Gaming-PC: er ist die Maschine, die die Modelle hält. Sie werden beim ersten Start
-heruntergeladen, und das Umschalten wirkt ohne Neustart und ohne root.
+Lauf sie auf dem Gaming-PC: er ist die Maschine, die die Modelle hält. Sie werden beim ersten Start heruntergeladen, und das Umschalten wirkt ohne Neustart. Auflisten und Löschen brauchen ebenfalls kein `root`.
 
 ## Einstellungen (ohne root, ohne Neustart)
 

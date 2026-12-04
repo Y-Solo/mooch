@@ -187,14 +187,14 @@ raciocínio de design ([PUBLISHING.md](PUBLISHING.md)) e o próprio instalador, 
 Pegue o que o seu hardware e a sua curiosidade aguentarem:
 
 ```bash
-mooch pull qwen/IQ3_XXS          # baixar e trocar
+mooch pull qwen/IQ3_XXS        # baixar e trocar
 mooch pull inkling-2-mini/SQ-15
-mooch current                    # o que está carregado
-mooch ls                         # os modelos que você pediu
+mooch current                  # o que está carregado
+mooch ls                       # o que está no disco, com tamanhos
+mooch rm inkling-2-mini-SQ-15  # apagar (pede confirmação)
 ```
 
-Rode-os no PC gamer: é a máquina que guarda os modelos. Eles são baixados no primeiro start, e a
-troca tem efeito sem reiniciar e sem root.
+Execute-os no PC gamer: é a máquina que guarda os modelos. Eles baixam no primeiro início e a troca passa a valer sem reiniciar. Listar e apagar também não exigem `root`.
 
 ## Ajustes (sem root, sem reiniciar)
 

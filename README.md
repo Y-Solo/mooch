@@ -183,14 +183,14 @@ reasoning ([PUBLISHING.md](PUBLISHING.md)) and the installer itself, which expla
 Take whatever your hardware and your curiosity can carry:
 
 ```bash
-mooch pull qwen/IQ3_XXS          # download and switch
+mooch pull qwen/IQ3_XXS        # download and switch
 mooch pull inkling-2-mini/SQ-15
-mooch current                    # what is loaded
-mooch ls                         # the models you have requested
+mooch current                  # what is loaded
+mooch ls                       # what is stored on disk, with sizes
+mooch rm inkling-2-mini-SQ-15  # delete one (asks first)
 ```
 
-Run them on the gaming PC: it is the machine that holds the models. They download on first start,
-and switching takes effect without a reboot and without root.
+Run them on the gaming PC: it is the machine that holds the models. They download on first start, and switching takes effect without a reboot. Listing and deleting work with no `root` either.
 
 ## Settings (no root, no restart)
 

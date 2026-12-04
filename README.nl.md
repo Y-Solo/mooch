@@ -188,14 +188,14 @@ ontwerpredeneringen ([PUBLISHING.md](PUBLISHING.md)) en de installer zelf, die e
 Neem wat je hardware en je nieuwsgierigheid aankunnen:
 
 ```bash
-mooch pull qwen/IQ3_XXS          # downloaden en wisselen
+mooch pull qwen/IQ3_XXS        # downloaden en wisselen
 mooch pull inkling-2-mini/SQ-15
-mooch current                    # wat er geladen is
-mooch ls                         # de modellen die je hebt aangevraagd
+mooch current                  # wat geladen is
+mooch ls                       # wat op schijf staat, met groottes
+mooch rm inkling-2-mini-SQ-15  # verwijderen (vraagt eerst)
 ```
 
-Draai ze op de gaming-pc: dat is de machine die de modellen bewaart. Ze worden bij de eerste start
-gedownload, en wisselen werkt zonder herstart en zonder root.
+Voer ze uit op de gaming-pc: dat is de machine die de modellen bevat. Ze worden bij de eerste start gedownload en het wisselen werkt zonder herstart. Vermelden en verwijderen vragen ook geen `root`.
 
 ## Instellingen (geen root, geen herstart)
 

@@ -187,14 +187,14 @@ paso.
 Coge lo que tu hardware y tu curiosidad puedan soportar:
 
 ```bash
-mooch pull qwen/IQ3_XXS          # descargar y cambiar
+mooch pull qwen/IQ3_XXS        # descargar y cambiar
 mooch pull inkling-2-mini/SQ-15
-mooch current                    # qué está cargado
-mooch ls                         # los modelos que has pedido
+mooch current                  # lo que está cargado
+mooch ls                       # lo que hay en disco, con tamaños
+mooch rm inkling-2-mini-SQ-15  # borrar (pide confirmación)
 ```
 
-Ejecútalos en el PC gaming: es la máquina que guarda los modelos. Se descargan en el primer
-arranque, y el cambio surte efecto sin reiniciar y sin root.
+Ejecútalos en el PC gaming: es la máquina que guarda los modelos. Se descargan en el primer arranque y el cambio se aplica sin reiniciar. Listar y borrar tampoco necesitan `root`.
 
 ## Ajustes (sin root, sin reinicio)
 

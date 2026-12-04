@@ -92,16 +92,17 @@ store_root() {  # the engine nests its own root ("Strata-data"); fall back to th
     else printf '%s\n' "$STORE"; fi
 }
 
-cmd_rm() {  # $1 = entry name from "mooch ls"
+cmd_rm() {  # $1 = a name from "mooch ls" (or family/model)
     local name="${1:-}" root e
     [ -n "$name" ] || die "usage: mooch rm <name>   (see: mooch ls)"
-    case "$name" in *[!A-Za-z0-9._+-]*) die "name may only contain A-Za-z0-9._+-" ;; esac
+    name="${name##*/}"          # also accept "family/model", like mooch pull
+    case "$name" in ""|*[!A-Za-z0-9._+-]*) die "name may only contain A-Za-z0-9._+-" ;; esac
     [ -d "$STORE" ] || die "$STORE not found (is MOOCH installed?)"
     root="$(store_root)"
     local -a hits=()
-    for e in "$root"/*/"$name" "$root"/"$name"; do
-        [ -e "$e" ] && hits+=("$e")
-    done
+    while IFS= read -r e; do [ -n "$e" ] && hits+=("$e"); done < <(
+        find "$root" -mindepth 1 -maxdepth 2 -name "*$name*" -print 2>/dev/null | sort
+    )
     [ "${#hits[@]}" -gt 0 ] || die "nothing in the store matches '$name' (see: mooch ls)"
     echo "About to delete:"
     printf '  %s\n' "${hits[@]}"

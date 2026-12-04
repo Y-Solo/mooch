@@ -185,14 +185,14 @@ uzasadnienie projektu ([PUBLISHING.md](PUBLISHING.md)) i sam instalator, który 
 Bierz to, co udźwignie twój sprzęt i twoja ciekawość:
 
 ```bash
-mooch pull qwen/IQ3_XXS          # pobierz i przelacz
+mooch pull qwen/IQ3_XXS        # pobierz i przełącz
 mooch pull inkling-2-mini/SQ-15
-mooch current                    # co jest zaladowane
-mooch ls                         # modele, o które poprosiłeś
+mooch current                  # co jest załadowane
+mooch ls                       # co jest na dysku, z rozmiarami
+mooch rm inkling-2-mini-SQ-15  # usuń (pyta o potwierdzenie)
 ```
 
-Uruchom je na komputerze do gier: to maszyna, która trzyma modele. Pobierają się przy pierwszym
-starcie, a przełączenie działa bez restartu i bez roota.
+Uruchom je na komputerze do gier: to maszyna, która trzyma modele. Pobierają się przy pierwszym starcie, a przełączenie działa bez restartu. Wylistowanie i usuwanie też nie wymagają `root`.
 
 ## Ustawienia (bez roota, bez restartu)
 

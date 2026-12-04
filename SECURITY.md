@@ -33,7 +33,8 @@ privileges at all. Uninstalling removes everything it created.
 
 - The `llm` container: **no system bus, no home mounted, `cap-drop ALL`, `no-new-privileges`,
   read-only root filesystem**, with writable `tmpfs` for `/tmp` and `/run`. Its only writable
-  volume is the model volume.
+  volume is the model store, which lives inside `/var/lib/mooch/data` — the one directory the
+  `mooch` group can write to, so you can list and delete models without root.
 - The `llm-controller` container is the only one that sees the system bus (needed for `logind`).
   It is **also read-only**, with all capabilities dropped.
 - The LLM is cut when a human logs in by writing a **plain file** — there is no podman socket and

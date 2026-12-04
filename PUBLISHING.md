@@ -120,18 +120,22 @@ Missing → **clear message + exact command** (never a silent failure).
   mooch ls                               # active + installed
   mooch rm <model>                        # frees space
   ```
-- **No root.** Models are downloaded **by the Strata container** (service account `llm`) into
-  its volume. The user only writes a small **shared control file** and sets a **`reload`** flag:
+- **No root.** Models are downloaded **by the Strata container** (service account `llm`) into a
+  store that lives in the shared directory, so the user manages it directly:
   ```
   /var/lib/mooch/          (created ONCE by the installer; group "mooch", g+w)
-  ├─ models.conf      ← FAMILY/MODEL (or MODEL_PATH) — user-writable, no root
-  ├─ reload           ← flag: "restart Strata with the new config"
-  ├─ stop             ← login-cut flag (existing, moved here)
-  └─ strata-data/     ← model volume (filled by Strata)
+  ├─ models.conf      ← FAMILY/MODEL — user-writable, no root
+  ├─ settings.conf    ← idle timeout, allowed clients
+  ├─ known.list       ← the refs the remote agent may ask for
+  ├─ stop             ← login-cut flag
+  └─ data/            ← model store (mounted at /data, filled by Strata)
   ```
-  The container **supervisor** re-reads `models.conf` and restarts Strata → download.
+  The container **supervisor** re-reads `models.conf` and restarts Strata → download. The container
+  runs with `--umask=0002`, so everything it writes stays group-writable.
   The end user **never needs root or sudo** to manage models.
-- **Listing without root**: via the local controller API (`GET /models`), not by reading the volume.
+- **Listing and deleting without root**: `mooch ls` walks the store and shows what each entry
+  weighs, and `mooch rm` deletes one. The API's `GET /models` still serves the *refs* (family/model)
+  to the remote agent, which the store's folder names do not provide.
 - **Safety** comes from the **platform**, not a list: HTTPS to HuggingFace only, isolated
   container, network allowlist. For a local file, SHA256 is computed and shown.
 

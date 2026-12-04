@@ -192,14 +192,14 @@ chaque étape.
 Prends ce que ton matériel et ta curiosité peuvent porter :
 
 ```bash
-mooch pull qwen/IQ3_XXS          # télécharger et basculer
+mooch pull qwen/IQ3_XXS        # télécharger et basculer
 mooch pull inkling-2-mini/SQ-15
-mooch current                    # ce qui est chargé
-mooch ls                         # les modèles que tu as demandés
+mooch current                  # ce qui est chargé
+mooch ls                       # ce qui est stocké sur le disque, avec les tailles
+mooch rm inkling-2-mini-SQ-15  # supprimer (demande confirmation)
 ```
 
-À lancer sur le PC gamer : c'est lui qui garde les modèles. Ils se téléchargent au premier
-démarrage, et le changement prend effet sans redémarrage et sans root.
+À lancer sur le PC gamer : c'est lui qui garde les modèles. Ils se téléchargent au premier démarrage, et le changement prend effet sans redémarrage. Lister et supprimer ne demandent pas de `root` non plus.
 
 ## Réglages (sans root, sans redémarrage)
 
