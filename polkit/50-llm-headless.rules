@@ -1,7 +1,7 @@
-// Autorise le compte de service « llm » (qui n'a PAS de session physique) à
-// éteindre/redémarrer le PC. Nécessaire UNIQUEMENT si le contrôleur, qui tourne
-// sous ce compte, doit déclencher le poweroff automatique. Installé par
-// install.sh seulement si le compte llm s'est vu refuser CanPowerOff.
+// Allow the "llm" service account (which has NO physical session) to power off /
+// reboot this machine. Required only for the automatic power-off that the
+// controller (running as that account) triggers when the PC is idle.
+// Installed by install.sh (idempotent), removed by uninstall.sh.
 polkit.addRule(function(action, subject) {
     if ((action.id == "org.freedesktop.login1.power-off" ||
          action.id == "org.freedesktop.login1.power-off-multiple-sessions" ||

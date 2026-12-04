@@ -1,11 +1,11 @@
-# Image LLM = image Strata + un petit superviseur (shell) en PID 1.
-# Le superviseur lance Strata et l'arrête proprement dès que le drapeau
-# /ctrl/stop apparaît (posé par le contrôleur quand un humain se connecte).
-FROM ghcr.io/niko1221/strata:0.2.20-cuda13
+# LLM image = a Strata image + a small supervisor (shell) as PID 1.
+# The image flavor (cuda13/cuda12/rocm-*/sycl) is chosen by install.sh from the
+# detected GPU, and passed as --build-arg STRATA_IMAGE=<tag>.
+ARG STRATA_IMAGE=ghcr.io/niko1221/strata:0.2.20-cuda13
+FROM ${STRATA_IMAGE}
 
 COPY supervise.sh /opt/llm/supervise.sh
 RUN chmod 0755 /opt/llm/supervise.sh
 
-# tini reste PID 1 (récolte des zombies + propagation des signaux),
-# puis notre superviseur prend la main.
+# tini stays PID 1 (zombie reaping + signal forwarding), then our supervisor runs.
 ENTRYPOINT ["/usr/bin/tini", "--", "/bin/sh", "/opt/llm/supervise.sh"]
