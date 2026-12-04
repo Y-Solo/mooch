@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420"
+     role="img" aria-label="A small always-on box wakes a sleeping gaming PC on demand">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0C1326"/><stop offset="1" stop-color="#0A0F1F"/>
+    </linearGradient>
+    <radialGradient id="glowA" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowB" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#7C5CFF" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#7C5CFF" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="heroMoon">
+      <rect x="0" y="0" width="1200" height="420" fill="#000"/>
+      <circle cx="838" cy="112" r="30" fill="#fff"/>
+      <circle cx="851" cy="103" r="26" fill="#000"/>
+    </mask>
+  </defs>
+
+  <rect width="1200" height="420" rx="24" fill="url(#sky)"/>
+  <rect x="1.25" y="1.25" width="1197.5" height="417.5" rx="22.75" fill="none" stroke="#1C2743" stroke-width="2.5"/>
+
+  <g fill="#8FA0C8">
+    <circle cx="150" cy="70" r="2.4" opacity=".55"/><circle cx="330" cy="46" r="1.8" opacity=".4"/>
+    <circle cx="520" cy="92" r="2" opacity=".45"/><circle cx="700" cy="52" r="1.6" opacity=".35"/>
+    <circle cx="1080" cy="60" r="2.2" opacity=".5"/><circle cx="1150" cy="128" r="1.6" opacity=".35"/>
+    <circle cx="980" cy="36" r="1.8" opacity=".4"/>
+  </g>
+
+  <circle cx="210" cy="300" r="205" fill="url(#glowA)"/>
+  <circle cx="985" cy="272" r="215" fill="url(#glowB)"/>
+
+  <rect x="0" y="0" width="1200" height="420" fill="#FFD166" mask="url(#heroMoon)"/>
+
+  <!-- always-on small box (mini-PC / homelab) -->
+  <g>
+    <rect x="140" y="248" width="150" height="96" rx="16" fill="#121A33" stroke="#22D3EE" stroke-width="2"/>
+    <rect x="158" y="266" width="114" height="34" rx="7" fill="#0B1226" stroke="#243456"/>
+    <circle cx="170" cy="322" r="5.5" fill="#22D3EE"/>
+    <circle cx="188" cy="322" r="5.5" fill="#2B3A63"/>
+    <circle cx="206" cy="322" r="5.5" fill="#2B3A63"/>
+    <g fill="none" stroke="#22D3EE" stroke-width="2.4" stroke-linecap="round">
+      <path d="M300 266a30 30 0 0 1 0 56" opacity=".9"/>
+      <path d="M316 250a48 48 0 0 1 0 88" opacity=".45"/>
+    </g>
+    <text x="215" y="386" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+          font-size="21" font-weight="700" letter-spacing="1.5" fill="#7FE3F5">~10 W</text>
+  </g>
+
+  <!-- wake signal: dashed arrow + bolt -->
+  <path d="M372 296 C 460 296, 486 250, 596 250" fill="none" stroke="#7C5CFF" stroke-width="2.6"
+        stroke-dasharray="9 9" stroke-linecap="round" opacity=".9"/>
+  <path d="M588 236 l 22 14 -22 14" fill="none" stroke="#7C5CFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="596" cy="250" r="27" fill="#0B1226" stroke="#7C5CFF" stroke-width="2.4"/>
+  <path d="M598 232 l -13 20 h 11 l -4 16 14 -21 h -11 z" fill="#FFD166"/>
+
+  <!-- answer signal: thin return arrow -->
+  <path d="M900 340 C 780 366, 470 372, 330 344" fill="none" stroke="#22D3EE" stroke-width="2.2"
+        stroke-dasharray="7 9" stroke-linecap="round" opacity=".65"/>
+  <path d="M344 336 l -20 9 20 10" fill="none" stroke="#22D3EE" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>
+
+  <!-- gaming PC -->
+  <g>
+    <rect x="900" y="176" width="170" height="188" rx="20" fill="#121A33" stroke="#7C5CFF" stroke-width="2.2"/>
+    <rect x="924" y="228" width="122" height="40" rx="9" fill="#0B1226" stroke="#243456"/>
+    <rect x="934" y="238" width="70" height="20" rx="6" fill="#22D3EE" opacity=".22"/>
+    <circle cx="972" cy="306" r="20" fill="none" stroke="#2B3A63" stroke-width="2.6"/>
+    <circle cx="1020" cy="306" r="20" fill="none" stroke="#2B3A63" stroke-width="2.6"/>
+    <circle cx="972" cy="306" r="5" fill="#7C5CFF"/>
+  </g>
+</svg>

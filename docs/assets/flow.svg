@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330"
+     role="img" aria-label="On-demand cycle: off, waking, serving, then back to sleep when idle">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0C1326"/><stop offset="1" stop-color="#0A0F1F"/>
+    </linearGradient>
+    <mask id="m1">
+      <rect x="0" y="0" width="1200" height="330" fill="#000"/>
+      <circle cx="176" cy="126" r="26" fill="#fff"/>
+      <circle cx="187" cy="118" r="22" fill="#000"/>
+    </mask>
+  </defs>
+
+  <rect width="1200" height="330" rx="24" fill="url(#bg2)"/>
+  <rect x="1.25" y="1.25" width="1197.5" height="327.5" rx="22.75" fill="none" stroke="#1C2743" stroke-width="2.5"/>
+
+  <!-- node 1: asleep -->
+  <rect x="70" y="64" width="230" height="150" rx="20" fill="#121A33" stroke="#243456" stroke-width="2"/>
+  <circle cx="94" cy="88" r="15" fill="#0B1226" stroke="#7C5CFF" stroke-width="2"/>
+  <text x="94" y="94" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="16" font-weight="800" fill="#C9BCFF">1</text>
+  <rect x="0" y="0" width="1200" height="330" fill="#FFD166" mask="url(#m1)"/>
+  <g fill="#22D3EE" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-weight="700">
+    <text x="216" y="176" font-size="30">z</text><text x="236" y="158" font-size="21">z</text>
+    <text x="250" y="144" font-size="15">z</text>
+  </g>
+
+  <!-- node 2: waking / loading -->
+  <rect x="485" y="64" width="230" height="150" rx="20" fill="#121A33" stroke="#243456" stroke-width="2"/>
+  <circle cx="509" cy="88" r="15" fill="#0B1226" stroke="#7C5CFF" stroke-width="2"/>
+  <text x="509" y="94" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="16" font-weight="800" fill="#C9BCFF">2</text>
+  <circle cx="600" cy="146" r="34" fill="none" stroke="#243456" stroke-width="7"/>
+  <path d="M600 112 a34 34 0 0 1 30 50" fill="none" stroke="#22D3EE" stroke-width="7" stroke-linecap="round"/>
+  <path d="M600 168 l 0 -30 20 -14" fill="none" stroke="#8FA0C8" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- node 3: serving -->
+  <rect x="900" y="64" width="230" height="150" rx="20" fill="#121A33" stroke="#243456" stroke-width="2"/>
+  <circle cx="924" cy="88" r="15" fill="#0B1226" stroke="#7C5CFF" stroke-width="2"/>
+  <text x="924" y="94" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="16" font-weight="800" fill="#C9BCFF">3</text>
+  <rect x="946" y="118" width="140" height="74" rx="16" fill="#0B1226" stroke="#7C5CFF" stroke-width="2"/>
+  <path d="M966 136 h100 M966 154 h74 M966 172 h50" fill="none" stroke="#8FA0C8" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+  <path d="M1010 196 l -12 20 h 26 z" fill="#0B1226" stroke="#7C5CFF" stroke-width="2"/>
+
+  <!-- arrows 1 -> 2 -->
+  <path d="M310 139 h 150" stroke="#7C5CFF" stroke-width="2.6" stroke-dasharray="9 9" stroke-linecap="round"/>
+  <path d="M452 129 l 18 10 -18 10" fill="none" stroke="#7C5CFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="385" cy="139" r="19" fill="#0B1226" stroke="#7C5CFF" stroke-width="2.2"/>
+  <path d="M386 126 l -10 16 h 9 l -3 13 11 -17 h -9 z" fill="#FFD166"/>
+
+  <!-- arrows 2 -> 3 -->
+  <path d="M725 139 h 150" stroke="#7C5CFF" stroke-width="2.6" stroke-dasharray="9 9" stroke-linecap="round"/>
+  <path d="M867 129 l 18 10 -18 10" fill="none" stroke="#7C5CFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="800" cy="139" r="19" fill="#0B1226" stroke="#22D3EE" stroke-width="2.2"/>
+  <path d="M792 139 l 6 7 11 -14" fill="none" stroke="#22D3EE" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- return: idle -> sleep -->
+  <path d="M1015 216 C 1015 286, 940 292, 800 292 C 560 292, 300 292, 185 292 C 120 292, 110 268, 110 216"
+        fill="none" stroke="#22D3EE" stroke-width="2.4" stroke-dasharray="8 9" stroke-linecap="round" opacity=".7"/>
+  <path d="M100 228 l 10 -20 10 20" fill="none" stroke="#22D3EE" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+  <circle cx="600" cy="292" r="20" fill="#0B1226" stroke="#22D3EE" stroke-width="2.2"/>
+  <circle cx="600" cy="292" r="9" fill="none" stroke="#22D3EE" stroke-width="2.4"/>
+  <path d="M600 292 v -6 M600 292 l 6 4" fill="none" stroke="#22D3EE" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

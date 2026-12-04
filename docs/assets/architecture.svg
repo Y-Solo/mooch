@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="620" viewBox="0 0 1200 620"
+     role="img" aria-label="MOOCH architecture: a client on the LAN reaches the API entry; two rootless containers, the LLM isolated from the system bus, sharing a group-writable control directory">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0C1326"/><stop offset="1" stop-color="#0A0F1F"/>
+    </linearGradient>
+    <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#7C5CFF"/>
+    </marker>
+    <marker id="ahC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#22D3EE"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="620" rx="24" fill="url(#bg3)"/>
+  <rect x="1.25" y="1.25" width="1197.5" height="617.5" rx="22.75" fill="none" stroke="#1C2743" stroke-width="2.5"/>
+
+  <!-- client -->
+  <g>
+    <rect x="60" y="205" width="270" height="170" rx="20" fill="#121A33" stroke="#22D3EE" stroke-width="2"/>
+    <rect x="88" y="233" width="46" height="34" rx="8" fill="#0B1226" stroke="#243456"/>
+    <circle cx="103" cy="250" r="4" fill="#22D3EE"/>
+    <text x="88" y="302" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+          font-size="20" font-weight="700" fill="#EAEEFF">Hermes Agent</text>
+    <text x="88" y="330" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+          font-size="15" fill="#8FA0C8">mini-PC &#183; always on</text>
+    <text x="88" y="356" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+          font-size="15" fill="#8FA0C8">~10 W</text>
+  </g>
+
+  <!-- allowlist arrow -->
+  <path d="M332 288 C 372 288, 392 250, 430 250" fill="none" stroke="#7C5CFF" stroke-width="2.6"
+        stroke-dasharray="9 9" stroke-linecap="round" marker-end="url(#ah)"/>
+  <circle cx="381" cy="300" r="19" fill="#0B1226" stroke="#7C5CFF" stroke-width="2.2"/>
+  <rect x="374" y="295" width="14" height="11" rx="2.5" fill="none" stroke="#FFD166" stroke-width="2"/>
+  <path d="M377 295 v -4 a4 4 0 0 1 8 0 v 4" fill="none" stroke="#FFD166" stroke-width="2"/>
+
+  <!-- PC panel -->
+  <rect x="428" y="70" width="712" height="480" rx="22" fill="#0E1631" stroke="#22305A" stroke-width="2"/>
+  <text x="458" y="112" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="19" font-weight="700" letter-spacing="1.2" fill="#93A0C8">YOUR GAMING PC</text>
+  <text x="458" y="140" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#6E7EA8">rootless podman &#183; boots to the login screen</text>
+
+  <!-- controller -->
+  <rect x="458" y="164" width="312" height="176" rx="16" fill="#121A33" stroke="#7C5CFF" stroke-width="2"/>
+  <text x="482" y="196" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="18" font-weight="700" fill="#C9BCFF">llm-controller</text>
+  <text x="482" y="228" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">API entry :8081 (LAN)</text>
+  <text x="482" y="254" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">system bus &#183; logind</text>
+  <text x="482" y="280" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">login &#8594; cut the LLM</text>
+  <text x="482" y="306" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">idle &#8594; power off</text>
+
+  <!-- llm (isolated) -->
+  <rect x="798" y="164" width="312" height="176" rx="16" fill="#121A33" stroke="#22D3EE" stroke-width="2" stroke-dasharray="7 6"/>
+  <text x="822" y="196" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="18" font-weight="700" fill="#7FE3F5">llm</text>
+  <rect x="860" y="180" width="96" height="22" rx="11" fill="none" stroke="#22D3EE" stroke-width="1.6"/>
+  <text x="908" y="196" text-anchor="middle" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="12" font-weight="700" letter-spacing="1" fill="#7FE3F5">ISOLATED</text>
+  <text x="822" y="228" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">127.0.0.1:8080 only</text>
+  <text x="822" y="254" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">no system bus &#183; no home</text>
+  <text x="822" y="280" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">read-only root filesystem</text>
+  <text x="822" y="306" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#B9C2DE">GPU + model volume</text>
+
+  <!-- shared control dir -->
+  <rect x="458" y="374" width="652" height="146" rx="16" fill="#0B1226" stroke="#2B3A63" stroke-width="2"/>
+  <text x="482" y="408" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="17" font-weight="700" fill="#EAEEFF">/var/lib/mooch</text>
+  <text x="482" y="434" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="15" fill="#8FA0C8">shared control directory &#183; group-writable, no root</text>
+  <g font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="14" fill="#B9C2DE">
+    <rect x="482" y="456" width="180" height="40" rx="10" fill="#121A33" stroke="#243456"/>
+    <text x="572" y="481" text-anchor="middle">stop</text>
+    <rect x="676" y="456" width="200" height="40" rx="10" fill="#121A33" stroke="#243456"/>
+    <text x="776" y="481" text-anchor="middle">models.conf</text>
+    <rect x="890" y="456" width="196" height="40" rx="10" fill="#121A33" stroke="#243456"/>
+    <text x="988" y="481" text-anchor="middle">settings.conf</text>
+  </g>
+
+  <!-- links between containers and the shared dir -->
+  <path d="M560 340 v 34" fill="none" stroke="#7C5CFF" stroke-width="2.4" stroke-dasharray="7 7" marker-end="url(#ah)"/>
+  <path d="M1000 374 v -34" fill="none" stroke="#22D3EE" stroke-width="2.4" stroke-dasharray="7 7"
+        stroke-linecap="round" marker-end="url(#ahC)"/>
+  <text x="572" y="360" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="13" fill="#7C5CFF">writes the flag</text>
+  <text x="985" y="360" font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
+        font-size="13" fill="#7FE3F5" text-anchor="end">model choice (read-only)</text>
+</svg>

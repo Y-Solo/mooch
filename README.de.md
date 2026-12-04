@@ -1,8 +1,12 @@
+<p align="center"><img src="docs/assets/logo.svg" alt="MOOCH — Model On Otherwise-Chill Hardware" width="460"></p>
+
 > 🌐 [English](README.md) · [Français](README.fr.md) · [Español](README.es.md) · **Deutsch** · [Português (BR)](README.pt-BR.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md)
 
 # MOOCH
 
 > Dein Gaming-PC, der nebenbei heimlich als lokaler KI-Server arbeitet.
+
+<p align="center"><img src="docs/assets/hero.svg" alt="An always-on mini-PC wakes a sleeping gaming PC on demand" width="100%"></p>
 
 ---
 
@@ -148,6 +152,10 @@ Das ist der ganze Ritus.
                                 ──HTTP─────────▶  eine lokale KI antwortet
                                 ──Stille───────▶  …und schläft wieder ein
 ```
+
+<p align="center"><img src="docs/assets/flow.svg" alt="On-demand cycle: asleep, waking, serving, back to sleep" width="100%"></p>
+
+<p align="center"><img src="docs/assets/architecture.svg" alt="Architecture: two rootless containers sharing a control directory" width="100%"></p>
 
 Zwei kleine Container laufen unter einem eigenen, unprivilegierten Konto. Die KI lebt in einer Kiste
 ohne Zugriff auf dein Home oder dein System; ein kleiner Controller überwacht deine Anmeldung und

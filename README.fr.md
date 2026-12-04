@@ -1,8 +1,12 @@
+<p align="center"><img src="docs/assets/logo.svg" alt="MOOCH — Model On Otherwise-Chill Hardware" width="460"></p>
+
 > 🌐 [English](README.md) · **Français** · [Español](README.es.md) · [Deutsch](README.de.md) · [Português (BR)](README.pt-BR.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md)
 
 # MOOCH
 
 > Ton PC gamer, qui fait discrètement serveur d'IA local.
+
+<p align="center"><img src="docs/assets/hero.svg" alt="An always-on mini-PC wakes a sleeping gaming PC on demand" width="100%"></p>
 
 ---
 
@@ -149,6 +153,10 @@ Tout le rituel tient là.
                                ──HTTP───────────▶  une IA locale répond
                                ──silence────────▶  …et il se rendort
 ```
+
+<p align="center"><img src="docs/assets/flow.svg" alt="On-demand cycle: asleep, waking, serving, back to sleep" width="100%"></p>
+
+<p align="center"><img src="docs/assets/architecture.svg" alt="Architecture: two rootless containers sharing a control directory" width="100%"></p>
 
 Deux petits conteneurs tournent sous un compte dédié, sans privilèges. L'IA vit dans une boîte sans
 accès à ton home ni à ton système ; un petit contrôleur surveille ta connexion et coupe l'IA à
