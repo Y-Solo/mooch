@@ -264,7 +264,11 @@ render_vars_for() {  # $1 = engine, $2 = model reference
         file:*) R_NAME="${ref#file:}"; R_PATH="/data/gguf/$R_NAME" ;;
     esac
     R_CONTEXT="$(read_key CONTEXT)"; R_KV="$(read_key KV)"; R_VISION="$(read_key VISION)"
-    R_CONTEXT="${R_CONTEXT:-256k}"; R_KV="${R_KV:-q4_0}"; R_VISION="${R_VISION:-off}"
+    # 262144, not "256k": setup.py's --context is an int, so a "k" form is refused and the
+    # descriptor has to drop it silently - which is how a fresh install ended up on setup.py's
+    # own 32K default instead of the context this CLI advertises. 262144 is the model's
+    # trained limit (the GGUF says so), so no RoPE scaling is needed either.
+    R_CONTEXT="${R_CONTEXT:-262144}"; R_KV="${R_KV:-q4_0}"; R_VISION="${R_VISION:-off}"
     R_STORE="/data"
     R_FLAVOR="$(gpu_flavor "$engine")"
     R_CUDA_ARCH="$(gpu_cuda_arch)"
@@ -376,7 +380,7 @@ write_conf() {  # $1 = the raw model reference
     local ref="$1" fam mod ctx kv vis
     fam="${ref%%/*}"; mod="${ref#*/}"; [ "$mod" = "$ref" ] && mod=""
     ctx="$(read_key CONTEXT)"; kv="$(read_key KV)"; vis="$(read_key VISION)"
-    ctx="${ctx:-256k}"; kv="${kv:-q4_0}"; vis="${vis:-off}"
+    ctx="${ctx:-262144}"; kv="${kv:-q4_0}"; vis="${vis:-off}"
     {
         echo "# Managed by MOOCH - change with: mooch pull <model>"
         echo
