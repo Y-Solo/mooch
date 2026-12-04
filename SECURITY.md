@@ -65,14 +65,15 @@ privileges at all. Uninstalling removes everything it created.
 
 ## Supply chain
 
-- Releases ship a `SHA256SUMS` file and a **keyless cosign** signature (Sigstore, GitHub OIDC).
-  Verify the download before running it:
+- Releases ship a `SHA256SUMS` file and a **keyless cosign** signature in `mooch.tar.gz.bundle`
+  (Sigstore, GitHub OIDC). Verify the download before running it:
 
   ```bash
   cosign verify-blob \
+    --bundle mooch.tar.gz.bundle \
     --certificate-identity-regexp '^https://github.com/Y-Solo/mooch/' \
     --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-    --signature mooch.tar.gz.sig mooch.tar.gz
+    mooch.tar.gz
 
   sha256sum -c SHA256SUMS
   ```
