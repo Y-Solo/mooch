@@ -410,7 +410,14 @@ cmd_try() {
     E_GPU="$(gpu_quadlet "$engine")"
 
     if [ -z "$E_IMAGE" ]; then
-        die "engine '$engine' has no prebuilt image: it must be built first (see: mooch engines)"
+        # No prebuilt image: a build engine. The installer compiles it into the
+        # llm account's storage; a test instance runs in YOURS, so it needs its
+        # own copy - under the name the installer gives it.
+        E_IMAGE="localhost/engine-$engine:latest"
+        podman image exists "$E_IMAGE" 2>/dev/null || die \
+"engine '$engine' has no prebuilt image, and '$E_IMAGE' is not in your storage.
+  Build it once (it compiles the engine: ~25 min), then try again:
+      sudo ./install.sh --engine $engine"
     fi
     [ -n "$E_CMD" ] || die "engine '$engine' has no CMD in its descriptor"
 
