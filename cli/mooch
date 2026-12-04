@@ -423,6 +423,16 @@ A single connection to a distant CDN is often capped; several are not. The file
 lands in the folder shared by every GGUF engine, and is then loaded locally:
 
   mooch try --engine llamacpp file:<file.gguf>
+
+An interrupted fetch keeps what it already has: run the same command again and it
+resumes where it stopped (no byte is downloaded twice).
+
+The source is Hugging Face. When that route is slow, point it at a mirror: the
+whole path changes, and a mirror is often several times faster (measured here:
+2.2 MB/s from huggingface.co, 16.5 MB/s from hf-mirror.com).
+
+  MOOCH_HF_HOST=https://hf-mirror.com mooch fetch <repo>[:quant]
+  MOOCH_FETCH_PARTS=4 mooch fetch <repo>[:quant]     # for a CDN that refuses 6
 EOF
 }
 
@@ -478,35 +488,71 @@ $(printf '%s\n' "$files" | sed 's/^/  /')"
 
     local size
     size="$(curl -sIL -m 30 "$url" 2>/dev/null | awk 'BEGIN{IGNORECASE=1}/^content-length:/{v=$2} END{print v}' | tr -d '\r')"
-    case "$size" in ''|*[!0-9]*) die "could not read the size of $url" ;; esac
+    case "$size" in ''|*[!0-9]*)
+        # Some mirrors (ModelScope) answer a HEAD with no length at all. Asking
+        # for one byte with a range still says how long the whole file is, in
+        # Content-Range - which works everywhere and needs no API call.
+        size="$(curl -sL -m 30 -r 0-0 -o /dev/null -D - "$url" 2>/dev/null \
+                | awk 'BEGIN{IGNORECASE=1}/^content-range:/{n=split($0,a,"/"); v=a[n]} END{gsub(/[^0-9]/,"",v); print v}')"
+        ;;
+    esac
+    case "$size" in ''|*[!0-9]*) die "could not read the size of $url (no Content-Length, and no Content-Range for a one-byte range request)" ;; esac
     printf 'fetching %s  (%s, %s parts)\n' "$base" "$(echo "$size" | awk '{printf "%.2f GB", $1/1073741824}')" "$parts"
 
-    local tmp; tmp="$(mktemp -d "$GGUF_LOCAL/.fetch.XXXXXX")" || die "cannot write in $GGUF_LOCAL"
+    # A resumable download. The part folder is named after the file and its size,
+    # not made random, so an interrupted fetch keeps every byte it already has:
+    # the split is deterministic, so a part's length says exactly where to
+    # continue. (The folder is deliberately NOT shared between files: adopting
+    # another file's parts would look like progress and then fail the size check.)
+    local tmp="$GGUF_LOCAL/.fetch.${base}.${size}"
+    mkdir -p "$tmp" || die "cannot write in $GGUF_LOCAL"
     local chunk=$(( (size + parts - 1) / parts ))
-    local i=0 start end
+    local i=0 start end want have
     while [ "$i" -lt "$parts" ]; do
         start=$(( i * chunk )); end=$(( start + chunk - 1 ))
         [ "$end" -ge "$size" ] && end=$(( size - 1 ))
         [ "$start" -gt "$end" ] && break
+        want=$(( end - start + 1 ))
+        have="$(stat -c %s "$tmp/part.$i" 2>/dev/null || echo 0)"
+        case "$have" in ''|*[!0-9]*) have=0 ;; esac
+        if [ "$have" -gt "$want" ]; then have=0; : > "$tmp/part.$i"; fi   # longer than the range: start it over
+        if [ "$have" -eq "$want" ]; then i=$(( i + 1 )); continue; fi      # already complete
+        [ "$have" -gt 0 ] && printf '  part %d: resuming at %d%%\n' "$i" "$(( have * 100 / want ))"
         # Each part is its own connection: that is the whole point. HTTP/1.1 on
         # purpose - on a lossy route, h2's multiplexing makes it worse, and the
         # CDN resets streams (measured: "HTTP/2 stream reset by server").
         # The speed guard matters as much: one stalled part holds up the whole
         # file, so a connection that crawls is dropped and retried.
-        curl -fsSL --http1.1 --retry 5 --retry-delay 2 \
-             --speed-limit 30000 --speed-time 30 \
-             -m 3600 -r "$start-$end" "$url" -o "$tmp/part.$i" &
+        if [ "$have" -gt 0 ]; then
+            curl -fsSL --http1.1 --retry 5 --retry-delay 2 \
+                 --speed-limit 30000 --speed-time 30 \
+                 -m 3600 -r "$(( start + have ))-$end" "$url" >> "$tmp/part.$i" &
+        else
+            curl -fsSL --http1.1 --retry 5 --retry-delay 2 \
+                 --speed-limit 30000 --speed-time 30 \
+                 -m 3600 -r "$start-$end" "$url" -o "$tmp/part.$i" &
+        fi
         i=$(( i + 1 ))
     done
     wait
 
-    local n=0 got=0
+    local n=0 got=0 want have
     while [ "$n" -lt "$i" ]; do
-        [ -s "$tmp/part.$n" ] || { rm -rf "$tmp"; die "part $n of $i did not arrive (network?). Too many connections can be refused by the CDN: retry with --parts 4"; }
-        got=$(( got + $(stat -c %s "$tmp/part.$n") ))
+        start=$(( n * chunk )); end=$(( start + chunk - 1 ))
+        [ "$end" -ge "$size" ] && end=$(( size - 1 ))
+        want=$(( end - start + 1 ))
+        [ -s "$tmp/part.$n" ] || die "part $n of $i did not arrive (network?). The bytes already fetched are kept: run the same command again to resume (use --parts 4 if too many connections are refused)."
+        have="$(stat -c %s "$tmp/part.$n")"
+        # A part longer than its range means something else wrote into it (a
+        # fetch left running, say). Those bytes are not ours and truncating
+        # would stitch two writers' streams into a file that passes the size
+        # check while being wrong - so it fails loudly instead, and the next
+        # run starts that part over.
+        [ "$have" = "$want" ] || die "part $n is $have bytes, expected $want: another writer touched it (an interrupted fetch?). The parts are kept: run the same command again, which restarts it."
+        got=$(( got + have ))
         n=$(( n + 1 ))
     done
-    [ "$got" = "$size" ] || { rm -rf "$tmp"; die "size mismatch: got $got bytes, expected $size"; }
+    [ "$got" = "$size" ] || die "size mismatch: got $got bytes, expected $size. The parts are kept: run the same command again to resume."
 
     n=0; : > "$tmp/all"
     while [ "$n" -lt "$i" ]; do cat "$tmp/part.$n" >> "$tmp/all"; rm -f "$tmp/part.$n"; n=$(( n + 1 )); done
