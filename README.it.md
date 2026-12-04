@@ -37,8 +37,9 @@ modello linguistico, non lascia mai briciole sul piano di lavoro e ti paga in ab
 
 ## Cosa fa
 
-- Esegue un LLM locale sul tuo hardware (tramite [Strata](https://github.com/Niko1221/Strata)),
-  raggiungibile da qualsiasi client compatibile con OpenAI sulla tua rete locale.
+- Esegue un LLM locale sul tuo hardware (tramite [Strata](https://github.com/Niko1221/Strata)) e
+  parla l'**API di OpenAI**: la usa l'**Hermes Agent** della tua macchina sempre accesa, e anche
+  qualsiasi altro client dove puoi impostare un URL di base.
 - Sveglia il PC su richiesta con un pacchetto Wake-on-LAN — per il resto del tempo resta **spento**.
 - **Si fa da parte nell'istante in cui un umano effettua l'accesso.** Giocare e servire un'IA non
   condividono una GPU con eleganza; questa conosce il suo posto.

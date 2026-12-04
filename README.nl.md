@@ -38,8 +38,9 @@ abonnementen.
 
 ## Wat het doet
 
-- Draait een lokaal LLM op je eigen hardware (via [Strata](https://github.com/Niko1221/Strata)),
-  bereikbaar voor elke OpenAI-compatibele client op je netwerk.
+- Draait een lokaal LLM op je eigen hardware (via [Strata](https://github.com/Niko1221/Strata)) en
+  spreekt de **OpenAI-API**: voor de **Hermes Agent** op je machine die altijd aan staat, en voor
+  elke andere client waarin je een basis-URL kunt instellen.
 - Maakt de pc op verzoek wakker met een Wake-on-LAN-pakket — de rest van de tijd blijft hij **uit**.
 - **Gaat opzij op het moment dat een mens inlogt.** Gamen en een AI bedienen delen niet sierlijk één
   GPU; deze kent zijn plaats.

@@ -38,9 +38,9 @@ abonnements économisés.
 ## Ce qu'il fait
 
 - Fait tourner un LLM local sur ton propre matériel (via
-  [Strata](https://github.com/Niko1221/Strata)), pour que le **Hermes Agent** de ta machine
-  toujours allumée s'en serve comme modèle — et n'importe quel autre client compatible OpenAI sur
-  ton réseau local aussi.
+  [Strata](https://github.com/Niko1221/Strata)) et parle l'**API OpenAI**, pour que le
+  **Hermes Agent** de ta machine toujours allumée s'en serve comme modèle — et n'importe quel autre
+  client où tu peux régler une URL de base aussi.
 - Réveille le PC à la demande par un paquet Wake-on-LAN — le reste du temps, il reste **éteint**.
 - **S'efface dès qu'un humain se connecte.** Jouer et servir une IA ne se partagent pas un GPU
   avec élégance ; celui-ci connaît sa place.
@@ -169,8 +169,17 @@ accès à ton home ni à ton système ; un petit contrôleur surveille ta connex
 l'instant où tu te connectes. La coupure passe par un simple fichier, pas par un socket — la plus
 petite surface possible.
 
-Si tu veux les détails, tout est dans ce dépôt : l'architecture, le contrat d'API, le modèle de
-sécurité et le raisonnement derrière chaque décision.
+**Comment on lui parle.** L'API, c'est celle d'OpenAI — `POST /v1/chat/completions`,
+`POST /v1/responses`, `GET /v1/models`, streaming compris — plus `POST /v1/messages` d'Anthropic.
+N'importe quel client où tu peux régler une URL de base fonctionnera : le nom du modèle est libre,
+et la clé est celle que tu as configurée (ou n'importe quoi, si tu n'en as pas mis). En revanche, ce
+n'est *pas* un remplacement complet d'OpenAI : pas d'embeddings, pas de génération d'images, pas
+d'audio. Et l'adresse du client doit être dans l'allowlist, comme tout le reste.
+
+Si tu veux les détails, tout est dans ce dépôt : le modèle de sécurité
+([SECURITY.md](SECURITY.md)), les notes de compatibilité ([docs/COMPAT.md](docs/COMPAT.md)), le
+raisonnement de conception ([PUBLISHING.md](PUBLISHING.md)) et l'installeur lui-même, qui explique
+chaque étape.
 
 ## Choisir un modèle
 

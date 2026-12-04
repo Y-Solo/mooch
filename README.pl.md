@@ -36,8 +36,9 @@ językowy, nigdy nie zostawia okruszków na blacie i płaci ci w zaoszczędzonyc
 
 ## Co to robi
 
-- Uruchamia lokalny LLM na twoim własnym sprzęcie (przez [Strata](https://github.com/Niko1221/Strata)),
-  dostępny dla dowolnego klienta zgodnego z OpenAI w twojej sieci lokalnej.
+- Uruchamia lokalny LLM na twoim własnym sprzęcie (przez [Strata](https://github.com/Niko1221/Strata))
+  i mówi **API OpenAI**: korzysta z niego **Hermes Agent** na twojej stale włączonej maszynie oraz
+  każdy inny klient, w którym możesz ustawić adres bazowy.
 - Budzi komputer na żądanie pakietem Wake-on-LAN — przez resztę czasu pozostaje **wyłączony**.
 - **Schodzi na bok w momencie, gdy człowiek się zaloguje.** Granie i obsługa AI nie dzielą GPU z
   gracją; ten wie, gdzie jego miejsce.

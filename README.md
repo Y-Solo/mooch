@@ -36,9 +36,9 @@ language model, it never leaves crumbs on the counter, and it pays you in saved 
 
 ## What it does
 
-- Runs a local LLM on your own hardware (via [Strata](https://github.com/Niko1221/Strata)), so the
-  **Hermes Agent** on your always-on box can use it as its model — and so can any other
-  OpenAI-compatible client on your LAN.
+- Runs a local LLM on your own hardware (via [Strata](https://github.com/Niko1221/Strata)) and speaks
+  the **OpenAI API**, so the **Hermes Agent** on your always-on box can use it as its model — and so
+  can any other client that lets you set a base URL.
 - Wakes the PC on demand with a Wake-on-LAN packet — the PC stays **off** the rest of the time.
 - **Gets out of the way the instant a human logs in.** Playing a game and serving an AI do not
   share a GPU gracefully; this one knows its place.
@@ -163,8 +163,15 @@ access to your home or your system; a tiny controller watches for you logging in
 AI down the moment you do. Cutting the AI uses a plain file, not a socket — the smallest possible
 surface.
 
-If you want the details, they are all here in this repository: the architecture, the API
-contract, the security model, and the reasoning behind each decision.
+**Talking to it.** The API is the OpenAI one — `POST /v1/chat/completions`, `POST /v1/responses`,
+`GET /v1/models`, streaming included — plus Anthropic's `POST /v1/messages`. Any client where you can
+set a base URL will work; the model name is yours to pick, and the key is the one you configured (or
+anything at all, if you set none). It is *not* a full OpenAI replacement: no embeddings, no image
+generation, no audio. And the client's address has to be in the allowlist, like everything else.
+
+If you want the details, they are all here in this repository: the security model
+([SECURITY.md](SECURITY.md)), the compatibility notes ([docs/COMPAT.md](docs/COMPAT.md)), the design
+reasoning ([PUBLISHING.md](PUBLISHING.md)) and the installer itself, which explains each step.
 
 ## Choosing models
 
