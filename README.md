@@ -1,220 +1,157 @@
 # LLM headless
 
-Run a local LLM (via [Strata](https://github.com/Niko1221/Strata)) on a gaming PC
-**on demand**: wake it over the network, serve OpenAI-compatible requests, cut the LLM the
-moment a human logs in, and power the machine off when idle.
-
-- **Zero handshake** — a client only (1) wakes the PC (Wake-on-LAN) and (2) calls the API.
-  The PC never calls back.
-- **Rootless containers** — two Quadlet units run under a dedicated `llm` service account.
-- **Isolated LLM** — the model container has no system bus, no home, a read-only root, and
-  listens only on `127.0.0.1`.
-- **Models with no root** — pick any Strata model (Ollama-style); the human user never needs
-  `sudo` to choose or download one.
-- **Minimal root** — one account, one group, two Quadlet files, one shared directory, one
-  polkit rule and one privileged helper. Nothing in `/usr` except the helper; nothing in
-  `/etc` except the polkit rule.
-
-> **Tested target.** Development and testing focus on **Fedora Atomic "Bluefin"** — now a
-> **bootc**-based immutable image (GNOME/Wayland). Other distributions (rolling, LTS, immutable)
-> are **expected** to work — the design keeps everything in containers and out of `/usr` — but
-> they are **not validated**. Please report results on other distros.
+> Your gaming PC, quietly moonlighting as a local AI server.
 
 ---
 
-## 1. Principle
+## Why this exists
 
-| Step | Who | What |
-|---|---|---|
-| Wake | client | WoL magic packet (no dialogue with the PC) |
-| Boot | PC | normal boot → **GDM login screen** (no autologin) |
-| LLM ready | `llm` container | Strata loaded, API on `127.0.0.1:8080` |
-| Use | client | calls `http://<pc>:8081/v1/...` (IP allowlist + optional token) |
-| Human logs in | `llm-controller` | detects the login → **cuts the LLM** (GPU back to the desktop) |
-| Idle | `llm-controller` | after `IDLE_TIMEOUT` s with no human and no request → **power off** |
+A gaming PC is a small miracle of engineering. It also spends most of its life at 3% load,
+waiting for you to have free time.
 
----
+Meanwhile, everyone is being sold an "AI PC" — a second, expensive machine that does *only*
+inference — or a monthly subscription that rents you a slice of someone else's data centre and
+quietly meters every token you type. Both cost money. The second one also costs electricity,
+twice: once to run your idle gaming rig, and once to run the machine you bought because the
+first one wasn't doing anything.
 
-## 2. Architecture (two containers + a shared control dir)
+That felt backwards.
 
-```
-                 LAN
-                  │  :8081  (IP allowlist + optional token)
-                  ▼
-        ┌──────────────────────────────────────────┐
-        │ llm-controller   (Network=host)           │
-        │  • API entry → relays to 127.0.0.1:8080    │
-        │  • GET /models, POST /models/select        │
-        │  • reads logind (SYSTEM bus)              │  ← only container with the bus
-        │  • human login → writes /ctrl/stop         │
-        │  • idle → powers off                      │
-        └───────────────┬──────────────────────────┘
-                        │ /var/lib/llm-headless  (shared, group llm-headless)
-                        │   stop, models.conf, known.list
-                        ▼
-        ┌──────────────────────────────────────────┐
-        │ llm   (ISOLATED container)                 │
-        │  • Strata + GPU (CDI)                      │  ← NO system bus
-        │  • exposed only on 127.0.0.1:8080          │
-        │  • reads /ctrl/models.conf (read-only)     │
-        └──────────────────────────────────────────┘
-```
+You already own the expensive part. A modern GPU is exactly the hardware a small language model
+wants. So instead of buying a new box, **let the box you have do the work while you are not
+using it**:
 
-- **`llm`** sees neither your home, nor the system bus, nor the LAN. Its only writable volume
-  is the model volume (`/data`); the shared dir is mounted read-only.
-- **`llm-controller`** is the only container that touches the system bus. The LLM is cut
-  through **no podman socket at all** — just a flag file.
+- Nobody at the keyboard? It serves a local AI over your network.
+- You sit down to play? It steps aside immediately — the GPU is yours, no arguments.
+- Nobody needs it for a while? It goes back to sleep, and your electricity meter stops
+  noticing it exists.
 
----
+It is the same idea as renting out a spare room while you are at work, except the tenant is a
+language model, it never leaves crumbs on the counter, and it pays you in saved subscriptions.
 
-## 3. Files
+## What it does
+
+- Runs a local LLM on your own hardware (via [Strata](https://github.com/Niko1221/Strata)),
+  reachable by any OpenAI-compatible client on your LAN.
+- Wakes the PC on demand with a Wake-on-LAN packet — the PC stays **off** the rest of the time.
+- **Gets out of the way the instant a human logs in.** Playing a game and serving an AI do not
+  share a GPU gracefully; this one knows its place.
+- **Powers itself off when idle.** No daemon quietly warming your office at 2 a.m.
+- **Nothing leaves your home.** No cloud, no account, no API key, nobody counting your tokens.
+- Installing needs `root` once. Using it — picking models, checking status, uninstalling — does
+  not need `root` at all.
+
+## A day in the life
 
 ```
-llm-headless/
-├── LICENSE  README.md  version
-├── install.sh                          # ROOT (once)
-├── uninstall.sh                        # ROOT
-├── config/
-│   ├── llm.env                         # ports, allowlist, token, idle…
-│   └── models.conf                     # the active model (copied to the shared dir)
-├── quadlet/                            # llm.container, llm-controller.container
-├── controller/                         # controller image (Fedora + python3) + code
-├── llm/                                # LLM image (Strata + supervisor)
-├── cli/
-│   ├── llm-models                      # model CLI, NO root (Ollama-style)
-│   └── llm-headless                    # status helper, NO root
-├── admin/llm-headless-admin            # the ONLY privileged helper (pkexec/sudo)
-├── gui/
-│   ├── llm-headless.desktop            # applications-menu entry
-│   └── llm-headless-panel              # zenity panel: Status / Models / Restart / Uninstall
-└── polkit/50-llm-headless.rules        # the ONE privileged-grant file
+08:12  You boot the PC and log in to check the news.  -> the AI stays off, the GPU is yours
+09:00  You leave for work.                            -> the PC powers itself down
+14:30  Your other machine needs an answer.            -> it sends a magic packet; the PC wakes,
+                                                         loads the model, answers, goes quiet
+21:04  You come home and log in to play.              -> the AI steps aside mid-sentence
+21:05  Your game owns the whole GPU.                  -> as it should
+23:40  You shut down for the day.                     -> everything is already asleep
 ```
 
----
+## Quick start
 
-## 4. Install
-
-One-liner (fresh machine):
+Needs a Linux machine with a recent podman and a compatible GPU (see *Requirements*). On a fresh
+machine:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Y-Solo/llm-headless/main/install.sh | sudo bash
 ```
 
-Or from a checkout (recommended — you can read it first):
+Or, if you prefer to read before you run (please do):
 
 ```bash
 git clone https://github.com/Y-Solo/llm-headless
-cd llm-headless && less install.sh && sudo ./install.sh
+cd llm-headless
+less install.sh
+sudo ./install.sh
 ```
 
-The installer detects your distro and GPU, checks prerequisites, creates the `llm` account, the
-`llm-headless` group and the shared directory, deploys the config and Quadlets, builds the two
-images, installs the privileged helper, and starts the services. At the end it prints a
-**ready-to-paste prompt** for your *other* Hermes (or any OpenAI-compatible client).
+The installer explains each step as it goes, checks your hardware, and — at the end — prints a
+small **prompt you can paste into your other AI assistant** so it learns how to talk to this
+machine on its own. No configuration files to write by hand.
 
-Then pick a model — **no root**:
+Then pick a model. Any model. No root, no editing, no list of "approved" choices:
 
 ```bash
 llm-models pull inkling-2-mini/SQ-10
 ```
 
-> After the first install, log out and back in (or run `newgrp llm-headless`) so your shell picks
-> up the new group membership — that is what lets you manage models without `sudo`.
+That is the whole ritual.
 
-Verify:
+## How it works (the short version)
 
-```bash
-llm-headless status                                   # controller + models
-systemctl --user -M llm@ status llm.service llm-controller.service
-journalctl --user -M llm@ -u llm-controller -f
+```
+   your other machine  ──magic packet──▶  the gaming PC wakes up
+                       ──HTTP──────────▶  a local AI answers
+                       ──silence──────▶   …and it goes back to sleep
 ```
 
----
+Two small containers run under a dedicated, unprivileged account. The AI lives in a box with no
+access to your home or your system; a tiny controller watches for you logging in and shuts the
+AI down the moment you do. Cutting the AI uses a plain file, not a socket — the smallest possible
+surface.
 
-## 5. Managing models (no root)
+If you want the details, they are all here in this repository: the architecture, the API
+contract, the security model, and the reasoning behind each decision.
 
-`llm-models` is Ollama-style and **does not validate against a fixed list** — pull whatever
-Strata supports; it downloads on first start.
+## Choosing models
+
+There is deliberately **no catalogue to maintain and no model shipped**. Pick whatever your
+hardware and your curiosity can carry:
 
 ```bash
-llm-models pull qwen/IQ3_XXS          # download + switch
+llm-models pull qwen/IQ3_XXS          # download and switch
 llm-models pull inkling-2-mini/SQ-15
-llm-models current                    # show the active model
-llm-models ls                         # list the models you have pulled
+llm-models current                    # what is loaded
+llm-models ls                         # what you have pulled
 ```
 
-Behind the scenes the selection is just the group-writable `/var/lib/llm-headless/models.conf`;
-the LLM supervisor notices the change and restarts Strata within a few seconds. **No sudo,
-ever.** (You can also edit that file by hand.)
+Models download on first start. Switching takes effect without a reboot and without root.
 
-A **GUI** is installed in your applications menu (**LLM headless**): Status, Models (choose /
-download), Restart, and **Uninstall** (via `pkexec`, with a normal password prompt).
+There is also a friendly **GUI** in your applications menu — status, model picker, restart, and a
+one-click **uninstall** — for the days you would rather click than type.
 
----
+## Requirements
 
-## 6. Configuration
+- Linux with **podman ≥ 4.4** (rootless) — the installer tells you, in plain words, if something
+  is missing and exactly how to fix it.
+- A GPU the local model can use (the installer picks the right engine flavour for you).
 
-**`/home/llm/.config/llm-headless/llm.env`** (root-owned, `0600`):
+> **Honest disclaimer.** This has been built and tested on **Fedora Atomic "Bluefin"** — an
+> immutable, bootc-based GNOME system. It is *designed* to work on other distributions (rolling,
+> LTS, immutable) because it keeps everything in containers and out of `/usr`, but those are
+> unproven. If you try it elsewhere, a note on how it went would be genuinely useful.
 
-| Key | Role |
-|---|---|
-| `PROXY_PORT` | API entry on the LAN (default `8081`) |
-| `ALLOWED_CLIENTS` | IPs allowed on the API entry |
-| `CLIENT_API_KEY` | expected Bearer token (empty = allowlist only) |
-| `IDLE_TIMEOUT` | seconds without request **and** without a human → power off |
-| `NON_HUMAN_USERS` | sessions ignored (`llm`, `gdm`, `gdm-greeter`) |
-| `API_KEY` | internal Strata key |
+## Uninstalling
 
-**`/var/lib/llm-headless/models.conf`** (group-writable, no root): `FAMILY`, `MODEL`,
-`CONTEXT`, `KV`, `VISION`.
-
-### API contract
-
-- `GET :8081/health` → `200 "ok"` (controller up). **Does not** rearm the idle timer.
-- `GET :8081/models` → `{"object":"list","active":{...},"known":[...],"state":"free|busy"}`.
-- `POST :8081/models/select` — body `{"family":"qwen","model":"IQ3_XXS"}` — switches the model.
-- Any other `:8081/...` → relayed to the LLM (OpenAI-compatible). **Rearms** the idle timer.
-- Header **`X-LLM-State`** on every response:
-  - `free` → nobody logged in: the LLM is loading **or** answering (check `/v1/models`).
-  - `busy` → a human is on the PC: the LLM is cut **for good** this boot.
-
-So: `200 /v1/models` = ready; `503` + `busy` = occupied (give up); `503` + `free` = **loading**
-(retry until timeout).
-
----
-
-## 7. Minimizing root — summary
-
-- **Account** `llm` (`useradd -m`) and group **`llm-headless`** (the human user is added to it).
-- **`loginctl enable-linger llm`**.
-- **Two Quadlets** copied into `~llm/.config/containers/systemd/`.
-- **Shared dir** `/var/lib/llm-headless` (`llm:llm-headless`, `2770`).
-- **One polkit rule** `/etc/polkit-1/rules.d/50-llm-headless.rules` (power-off grant).
-- **One helper** `/usr/local/bin/llm-headless-admin` (+ its copy at
-  `/usr/local/lib/llm-headless/uninstall.sh`).
-
-### Why we don't go lower
-- **Lingering a third-party account** needs root; we deliberately use a separate account so the
-  LLM never touches your home.
-- **Power-off**: polkit authorizes only *active sessions* (`allow_active:yes`, else
-  `auth_admin_keep`); an idle service account must go through the rule. Irreducible in every
-  design.
-
----
-
-## 8. Uninstall
+Nothing here is designed to trap you:
 
 ```bash
-sudo ./uninstall.sh                 # CLI
-KEEP_DATA=1 sudo ./uninstall.sh     # back the model up first (~11 GB)
+sudo ./uninstall.sh         # or: "LLM headless" -> Uninstall, from the menu
 ```
 
-or, from the GUI: **LLM headless → Uninstall** (pkexec password prompt). Everything the
-installer created is removed: account, group, images, data, shared dir, polkit rule, helper, and
-the per-user CLI/GUI files.
+Everything the installer created is removed — the account, the images, the models, the shared
+directory and the single system rule. `KEEP_DATA=1 sudo ./uninstall.sh` keeps your downloaded
+model if you plan to come back.
 
----
+## Security in one breath
 
-## 9. License
+Only your LAN can reach it, only from the addresses you allowlist. The AI runs isolated: no
+system bus, no home, read-only filesystem. One polkit rule and one helper are all the privileges
+involved. The details — and how to verify a release signature — are in [SECURITY.md](SECURITY.md).
 
-MIT — see [LICENSE](LICENSE).
+## Contributing
+
+Ideas, bug reports and "it worked on my distro" notes are all welcome — open an issue and say
+hello. If you are here because you, too, felt a little guilty watching a good GPU idle, you are
+among friends.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Take it, run it, change it, ship it. Just do not blame us if your
+electricity bill develops a personality.

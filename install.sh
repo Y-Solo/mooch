@@ -35,12 +35,69 @@ POWEROFF_BACKEND="auto"     # auto | polkit | none
 DRY_RUN=0
 
 # --- output helpers ----------------------------------------------------------
-log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
-ok()   { printf '    \033[1;32m✓\033[0m %s\n' "$*"; }
-warn() { printf '    \033[1;33m!\033[0m %s\n' "$*" >&2; }
-die()  { printf '    \033[1;31mERR\033[0m %s\n' "$*" >&2; exit 1; }
+# Colour only on a real terminal, and honour NO_COLOR (https://no-color.org).
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    C_CYAN='\033[1;36m'; C_GREEN='\033[1;32m'; C_YELLOW='\033[1;33m'
+    C_RED='\033[1;31m'; C_BLUE='\033[1;34m'; C_DIM='\033[2m'; C_OFF='\033[0m'
+else
+    C_CYAN=; C_GREEN=; C_YELLOW=; C_RED=; C_BLUE=; C_DIM=; C_OFF=
+fi
+
+log()  { printf '\n%s▸%s %s\n' "$C_CYAN" "$C_OFF" "$*"; }
+ok()   { printf '    %s✓%s %s\n' "$C_GREEN" "$C_OFF" "$*"; }
+warn() { printf '    %s!%s %s\n' "$C_YELLOW" "$C_OFF" "$*" >&2; }
+die()  { printf '    %s✗%s %s\n' "$C_RED" "$C_OFF" "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
-run()  { if [ "$DRY_RUN" = 1 ]; then printf '    [dry-run] %s\n' "$*"; else "$@"; fi; }
+run()  { if [ "$DRY_RUN" = 1 ]; then printf '    %s[dry-run]%s %s\n' "$C_DIM" "$C_OFF" "$*"; else "$@"; fi; }
+
+banner() {
+    printf '\n%s' "$C_BLUE"
+    cat <<'ART'
+  +-------------------------------------------------------------+
+  |                                                             |
+  |    L L M   H E A D L E S S                                  |
+  |    -----------------------                                  |
+  |    Your gaming PC, quietly moonlighting as an AI server.    |
+  |                                                             |
+  +-------------------------------------------------------------+
+ART
+    printf '%s\n' "$C_OFF"
+}
+
+intro() {
+    printf '  %sHere is what I am about to do (needs root, once):%s\n\n' "$C_DIM" "$C_OFF"
+    cat <<'TXT'
+   1. Look at your system (podman, GPU, drivers) and tell you what is missing
+   2. Create a small, dedicated service account named "llm"
+   3. Install two container services that run as that account - isolated
+   4. Leave you a tiny helper so you can pick models later, with no root
+   5. Print a ready-to-paste prompt for your other AI assistant
+
+  It writes nothing to /usr except one helper, and nothing to /etc except a
+  single polkit rule. Uninstall puts everything back the way it was.
+TXT
+    printf '\n'
+}
+
+spin() {  # spin "message" -- command args...   (quiet on a terminal, shows on failure)
+    local msg="$1"; shift
+    if [ "$DRY_RUN" = 1 ] || [ ! -t 1 ]; then run "$@"; return $?; fi
+    local out; out="$(mktemp)"
+    "$@" >"$out" 2>&1 &
+    local pid=$! i=0 frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+    while kill -0 "$pid" 2>/dev/null; do
+        printf '\r    %s %s' "${frames:i%10:1}" "$msg"
+        i=$((i+1)); sleep 0.1
+    done
+    wait "$pid"; local rc=$?
+    printf '\r\033[K'
+    if [ "$rc" -ne 0 ]; then
+        warn "$msg — failed (output below)"
+        sed 's/^/      /' "$out" | tail -25
+    fi
+    rm -f "$out"
+    return "$rc"
+}
 
 usage() {
     cat <<'EOF'
@@ -247,9 +304,12 @@ deploy_files() {
 build_images() {
     log "Building the two images (Strata image: ${STRATA_IMAGE})"
     local build_dir="$CFG_DIR/build"
-    as_llm podman build -t localhost/llm-controller:latest "$build_dir/controller"
-    as_llm podman build --build-arg "STRATA_IMAGE=${STRATA_IMAGE}" \
-        -t localhost/llm-strata:latest "$build_dir/llm"
+    spin "building the controller image" \
+        as_llm podman build -t localhost/llm-controller:latest "$build_dir/controller"
+    spin "building the LLM image (Strata — a few hundred MB, cached next time)" \
+        as_llm podman build --build-arg "STRATA_IMAGE=${STRATA_IMAGE}" \
+            -t localhost/llm-strata:latest "$build_dir/llm"
+    ok "both images are ready"
 }
 
 install_polkit_rule() {
@@ -417,7 +477,9 @@ EOF
 main() {
     parse_args "$@"
     [ "$DRY_RUN" = 1 ] || [ "$(id -u)" = 0 ] || die "run me with sudo"
-    log "LLM headless ${VERSION} — installing"
+    banner
+    intro
+    log "LLM headless ${VERSION}"
     detect_distro
     check_prereqs
     detect_gpu
@@ -442,13 +504,19 @@ main() {
 
     cat <<EOF
 
-Installed. Useful commands:
-  status : systemctl --user -M ${LLM_USER}@ status llm.service llm-controller.service
-  logs   : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
-  config : ${CFG_DIR}/llm.env
-  models : llm-models pull <family>/<model>     (NO root)
-Uninstall (root): sudo ${SELF}/uninstall.sh
-Uninstall (GUI) : "LLM headless" in your applications menu -> Uninstall
+${C_GREEN}  +-------------------------------------------------------------+${C_OFF}
+${C_GREEN}  |   All set. Your on-demand AI server is ready.               |${C_OFF}
+${C_GREEN}  +-------------------------------------------------------------+${C_OFF}
+
+  ${C_CYAN}Try it:${C_OFF}
+    llm-models pull <family>/<model>     pick a model - no root, downloads on first start
+    llm-headless status                  see what is running
+    "LLM headless" in your apps menu     status, models, restart, uninstall
+
+  Logs      : journalctl --user -M ${LLM_USER}@ -u llm-controller -f
+  Config    : ${CFG_DIR}/llm.env
+  Uninstall : sudo ${SELF}/uninstall.sh   (or the GUI)
+
 EOF
     print_remote_prompt
 }
