@@ -121,8 +121,8 @@ sudo ./install.sh
 ```
 
 The installer explains each step as it goes, checks your hardware, and — at the end — prints a
-small **prompt you can paste into your other AI assistant** so it learns how to talk to this
-machine on its own. No configuration files to write by hand.
+small **prompt you can paste into the Hermes Agent you self-host on your always-on mini-PC**, so
+it learns how to talk to this machine on its own. No configuration files to write by hand.
 
 Then pick a model. Any model. No root, no editing, no list of "approved" choices:
 
@@ -135,9 +135,9 @@ That is the whole ritual.
 ## How it works (the short version)
 
 ```
-   your other machine  ──magic packet──▶  the gaming PC wakes up
-                       ──HTTP──────────▶  a local AI answers
-                       ──silence──────▶   …and it goes back to sleep
+   your mini-PC (Hermes Agent)  ──magic packet──▶  the gaming PC wakes up
+                                ──HTTP──────────▶  a local AI answers
+                                ──silence───────▶  …and it goes back to sleep
 ```
 
 Two small containers run under a dedicated, unprivileged account. The AI lives in a box with no

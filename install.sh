@@ -72,7 +72,7 @@ intro() {
    2. Create a small, dedicated service account named "llm"
    3. Install two container services that run as that account - isolated
    4. Leave you a tiny helper so you can pick models later, with no root
-   5. Print a ready-to-paste prompt for your other AI assistant
+   5. Print a ready-to-paste prompt for the Hermes Agent on your mini-PC
 
   It writes nothing to /usr except one helper, and nothing to /etc except a
   single polkit rule. Uninstall puts everything back the way it was.
@@ -454,12 +454,12 @@ print_remote_prompt() {
     cat <<EOF
 
 ================================================================================
-  DONE. ONE LAST STEP: CONNECT YOUR OTHER HERMES
+  DONE. ONE LAST STEP: CONNECT THE HERMES ON YOUR MINI-PC
 ================================================================================
-Copy EVERYTHING between the dashed lines and paste it into your *other* Hermes
-agent (the remote one that should use this PC's LLM). It contains everything that
-agent needs to configure itself — no handshake, no further questions. It also
-works for any OpenAI-compatible client; adapt freely.
+Copy EVERYTHING between the dashed lines and paste it into the Hermes Agent you
+self-host on your always-on mini-PC (the one that should use this PC's LLM). It
+contains everything that agent needs to configure itself — no handshake, no
+further questions. It also works for any OpenAI-compatible client; adapt freely.
 
 --------------------------------------------------------------------------------
 SETUP TASK — connect me to the on-demand local LLM on the LAN.
