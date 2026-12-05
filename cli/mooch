@@ -282,7 +282,13 @@ render_vars_for() {  # $1 = engine, $2 = model reference
     # descriptor. An engine that fetches its own sources when it starts
     # (polystrata) needs it: the tag the image came from is the tag the sources
     # come from, so the two cannot drift apart.
-    R_ENGINE_REF="$(sed -n 's/^ref=//p' "$ENGINES_DIR/$engine.built" 2>/dev/null | head -1)"
+    # A missing <engine>.built is normal: an engine with a pinned prebuilt image is never
+    # built here, so there is nothing to record. Reading it unguarded was fatal - the sed
+    # fails, pipefail propagates it, set -e ends the script, and the CLI dies with no
+    # message at all. Every engine but the one that happened to have a .built was unusable.
+    R_ENGINE_REF=""
+    [ -r "$ENGINES_DIR/$engine.built" ] && \
+        R_ENGINE_REF="$(sed -n 's/^ref=//p' "$ENGINES_DIR/$engine.built" | head -1)"
 }
 
 # --- extra engine settings (engine.env): no root, applied at the next start --
