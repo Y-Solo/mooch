@@ -47,12 +47,19 @@ desc() {   # $1 = engine, $2 = descriptor key
 }
 
 render() {  # fill {placeholders} - sed, so it works on any /bin/sh
+    # A missing <engine>.built is normal: an engine with a pinned prebuilt image is
+    # never built here. Read it guardedly, exactly as the CLI does - this script has
+    # no set -e today, so the failure is silent, but the same line in the CLI killed
+    # the whole command with no message at all.
+    EREF=""
+    [ -r "$ENGINES/$ENGINE.built" ] && \
+        EREF="$(sed -n 's/^ref=//p' "$ENGINES/$ENGINE.built" | head -1)"
     printf '%s' "$1" | sed \
         -e "s|{ref}|${REF:-}|g" -e "s|{family}|${FAMILY:-}|g" -e "s|{model}|${MODEL:-}|g" \
         -e "s|{name}|${FNAME:-}|g" -e "s|{path}|${FPATH:-}|g" \
         -e "s|{context}|${CONTEXT:-}|g" -e "s|{kv}|${KV:-}|g" -e "s|{vision}|${VISION:-}|g" \
         -e "s|{store}|$STORE_IN|g" -e "s|{gguf}|$(desc "$ENGINE" SHARED_GGUF)|g" \
-        -e "s|{engine_ref}|$(sed -n 's/^ref=//p' "$ENGINES/$ENGINE.built" 2>/dev/null | head -1)|g"
+        -e "s|{engine_ref}|${EREF}|g"
 }
 
 conf_snapshot() { { cat "$CONF" 2>/dev/null; cat "$USER_ENV" 2>/dev/null; } || true; }
